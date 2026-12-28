@@ -546,102 +546,117 @@ function drawSpecialist(p, cosmetics, time) {
   const phase = p.walk || 0;
   const face = p.face || 1;
   let pitch = localPitch(p.aim || 0, face);
-  pitch = Math.max(-0.46, Math.min(0.52, pitch));
+  pitch = Math.max(-0.95, Math.min(1.02, pitch));
   if (dead) pitch = 0.85 * crumple;
+  const tuck = Math.max(0, Math.min(0.78, p.gunTuck || 0));
 
-  const buf = makeBuf(120, 96);
-  const ox = 42;
-  const feet = 90;
-  const suit = [pal.k, pal.k, pal.s, pal.d];
+  const buf = makeBuf(156, 108);
+  const ox = 52;
+  const feet = 100;
+  const suit = [pal.k, pal.s, pal.d, pal.m];
+  const rearSuit = [pal.k, pal.k, pal.s, pal.d];
   const bob = moving ? Math.abs(Math.sin(phase)) * 1.1 : Math.sin(time * 2.2) * 0.3;
-  const lean = 2.6 + pitch * 1.4 + (moving ? Math.sin(phase) * 0.5 : 0) + (p.recoil || 0) * 0.4;
-  const hipY = feet - (crouch ? 16 : 23) + bob + crumple * 12;
-  const chestY = hipY - (crouch ? 11 : 15) + crumple * 8;
-  const hipX = ox + lean * 0.12;
+  const lean = 2.4 + pitch * 3.6 + (moving ? Math.sin(phase) * 0.45 : 0) + (p.recoil || 0) * 0.35 - tuck * 1.4;
+  const hipY = feet - (crouch ? 17 : 22) + bob + crumple * 12;
+  const chestY = hipY - (crouch ? 12 : 16) + crumple * 8 + pitch * 1.8;
+  const hipX = ox + lean * 0.18;
   const chestX = ox + lean;
 
   const stride = moving ? (limp ? 4 : 6) : 0;
   const backpedal = !!p.backpedal;
   function foot(ph, planted) {
     const swing = moving ? Math.sin(ph) * stride * (backpedal ? -1 : 1) : 0;
-    const lift = moving ? Math.max(0, Math.sin(ph)) * (limp && planted < 0 ? 1.2 : 2.6) : 0;
+    const lift = moving ? Math.max(0, Math.sin(ph)) * (limp && planted < 0 ? 1.2 : 2.4) : 0;
     return { x: hipX + planted + swing, y: feet - lift };
   }
-  const farFoot = foot(phase + Math.PI, crouch ? -10 : -14);
-  const nearFoot = foot(phase, crouch ? 12 : 17);
+  const farFoot = foot(phase + Math.PI, crouch ? -6 : -8);
+  const nearFoot = foot(phase, crouch ? 8 : 11);
   if (crouch && !dead) {
     farFoot.y = feet;
     nearFoot.y = feet;
   }
   if (dead) {
-    farFoot.x = ox - 14; farFoot.y = feet;
-    nearFoot.x = ox + 16; nearFoot.y = feet;
+    farFoot.x = ox - 12; farFoot.y = feet;
+    nearFoot.x = ox + 14; nearFoot.y = feet;
   }
-  const thigh = crouch ? 10 : 11;
-  const shin = crouch ? 10 : 11;
-  const farKnee = solveIK(hipX - 1, hipY, farFoot.x, farFoot.y - 3, thigh, shin, -1);
-  const nearKnee = solveIK(hipX + 1, hipY, nearFoot.x, nearFoot.y - 3, thigh, shin, 1);
+  const thigh = crouch ? 12 : 13;
+  const shin = crouch ? 12 : 13;
+  const farKnee = solveIK(hipX - 2, hipY + 1, farFoot.x, farFoot.y - 4, thigh, shin, 1);
+  const nearKnee = solveIK(hipX + 2, hipY + 1, nearFoot.x, nearFoot.y - 4, thigh, shin, -1);
 
   function bootAt(foot, near) {
     const x = Math.round(foot.x);
     const y = Math.round(foot.y);
-    box(buf, x - 4, y - 5, near ? 10 : 9, 4, pal.b);
-    box(buf, x - 3, y - 6, near ? 7 : 6, 2, pal.d);
-    box(buf, x - 5, y - 1, near ? 12 : 11, 1, "#0b0d10");
-    put(buf, x + (near ? 5 : 4), y - 3, pal.l);
-    put(buf, x + (near ? 4 : 3), y - 4, pal.m);
-    put(buf, x - 3, y - 2, pal.k);
+    box(buf, x - 5, y - 6, near ? 12 : 11, 5, pal.b);
+    box(buf, x - 4, y - 7, near ? 8 : 7, 2, pal.d);
+    box(buf, x - 6, y - 1, near ? 14 : 13, 1, "#0b0d10");
+    box(buf, x - 4, y - 3, near ? 9 : 8, 1, pal.k);
+    put(buf, x + (near ? 6 : 5), y - 4, pal.l);
+    put(buf, x + (near ? 5 : 4), y - 5, pal.m);
+    put(buf, x - 3, y - 2, pal.s);
   }
   function kneePad(knee, near) {
     const x = Math.round(knee.x);
     const y = Math.round(knee.y);
-    box(buf, x - 2, y - 2, near ? 5 : 4, 4, "#0b0d10");
-    box(buf, x - 1, y - 1, near ? 3 : 2, 2, pal.l);
+    box(buf, x - 3, y - 2, near ? 7 : 6, 5, "#0b0d10");
+    box(buf, x - 2, y - 1, near ? 5 : 4, 3, pal.l);
     put(buf, x, y - 1, pal.h);
+    put(buf, x + 1, y, pal.m);
+  }
+  function thighPlate(hip, knee, near) {
+    const x = Math.round((hip.x + knee.x) * 0.5);
+    const y = Math.round((hip.y + knee.y) * 0.5);
+    box(buf, x - 3, y - 2, near ? 7 : 6, 5, pal.d);
+    box(buf, x - 2, y - 1, near ? 4 : 3, 2, pal.m);
+    put(buf, x + 1, y, pal.l);
   }
 
-  capsule(buf, hipX - 1, hipY, farKnee.x, farKnee.y, 1.55, suit);
-  capsule(buf, farKnee.x, farKnee.y, farFoot.x, farFoot.y - 3, 1.35, suit);
+  capsule(buf, hipX - 2, hipY + 1, farKnee.x, farKnee.y, 3.15, rearSuit);
+  capsule(buf, farKnee.x, farKnee.y, farFoot.x, farFoot.y - 4, 2.7, rearSuit);
+  thighPlate({ x: hipX - 2, y: hipY + 1 }, farKnee, false);
   bootAt(farFoot, false);
 
-  // compact squared life-support pack
-  box(buf, chestX - 11, chestY + 2, 5, 11, pal.k);
-  box(buf, chestX - 10, chestY + 3, 3, 9, pal.p);
-  put(buf, Math.round(chestX - 9), Math.round(chestY + 4), pal.l);
-  put(buf, Math.round(chestX - 9), Math.round(chestY + 6), pal.s);
-  put(buf, Math.round(chestX - 9), Math.round(chestY + 8), (time % 2.4) < 0.16 ? "#efe2b8" : pal.led);
-  capsule(buf, chestX - 10, chestY + 10, chestX - 4, chestY + 8, 0.45, [pal.k, pal.s, pal.d, pal.m]);
-  capsule(buf, chestX - 9, hipY - 1, chestX - 3, chestY + 4, 0.4, [pal.k, pal.s, pal.d, pal.m]);
+  box(buf, chestX - 13, chestY + 2, 6, 13, pal.k);
+  box(buf, chestX - 12, chestY + 3, 4, 11, pal.p);
+  put(buf, Math.round(chestX - 10), Math.round(chestY + 5), pal.l);
+  put(buf, Math.round(chestX - 10), Math.round(chestY + 8), pal.s);
+  put(buf, Math.round(chestX - 10), Math.round(chestY + 11), (time % 2.4) < 0.16 ? "#efe2b8" : pal.led);
 
-  capsule(buf, hipX + 1, hipY, nearKnee.x, nearKnee.y, 1.65, suit);
-  capsule(buf, nearKnee.x, nearKnee.y, nearFoot.x, nearFoot.y - 3, 1.4, suit);
+  capsule(buf, hipX + 2, hipY + 1, nearKnee.x, nearKnee.y, 3.35, suit);
+  capsule(buf, nearKnee.x, nearKnee.y, nearFoot.x, nearFoot.y - 4, 2.85, suit);
+  thighPlate({ x: hipX + 2, y: hipY + 1 }, nearKnee, true);
   bootAt(nearFoot, true);
 
-  // slim dark undersuit, visible at the waist and sides of the carrier
-  box(buf, chestX - 3, chestY + 2, 7, Math.max(9, Math.round(hipY - chestY + 1)), pal.k);
-  box(buf, chestX - 2, chestY + 3, 5, Math.max(7, Math.round(hipY - chestY - 1)), pal.s);
+  // filled armored waist, belt line, and hips — no gap under the carrier
+  box(buf, chestX - 6, chestY + 7, 13, Math.max(8, Math.round(hipY - chestY - 2)), pal.s);
+  box(buf, chestX - 5, chestY + 8, 11, Math.max(6, Math.round(hipY - chestY - 4)), pal.d);
+  box(buf, hipX - 7, hipY - 2, 15, 7, pal.m);
+  box(buf, hipX - 6, hipY - 1, 13, 4, pal.d);
+  put(buf, Math.round(hipX - 4), Math.round(hipY + 2), pal.s);
+  put(buf, Math.round(hipX + 4), Math.round(hipY + 3), pal.k);
 
   const neckX = chestX + 1;
-  const neckY = chestY - 1;
-  box(buf, neckX - 1, neckY + 2, 3, 3, pal.s);
+  const neckY = chestY - 2 + pitch * 0.6;
+  box(buf, neckX - 2, neckY + 2, 5, 4, pal.s);
+  box(buf, neckX - 1, neckY + 3, 3, 2, pal.d);
 
-  const shoulderX = chestX + 4;
-  const shoulderY = chestY + 4;
+  const shoulderX = chestX + 5;
+  const shoulderY = chestY + 5 + pitch * 2.4;
   const kick = (p.recoil || 0) * 0.9;
-  const gripDist = 9 - kick;
-  const guardDist = (p.gun === "pistol" ? 14 : 18) - kick;
+  const gripDist = (8.5 - kick) * (1 - tuck * 0.58);
+  const guardDist = ((p.gun === "pistol" ? 13 : 17) - kick) * (1 - tuck * 0.64);
   const handX = shoulderX + Math.cos(pitch) * gripDist;
-  const handY = shoulderY + Math.sin(pitch) * gripDist + 1 + (dead ? crumple * 10 : 0);
+  const handY = shoulderY + Math.sin(pitch) * gripDist + 1.5 + (dead ? crumple * 10 : 0);
   const supportX = shoulderX + Math.cos(pitch) * guardDist;
-  const supportY = shoulderY + Math.sin(pitch) * guardDist + 2 + (dead ? crumple * 10 : 0);
-  const rearElbow = solveIK(shoulderX - 3, shoulderY + 2, handX, handY, 8, 8, 1);
-  const frontElbow = solveIK(shoulderX + 1, shoulderY + 1, supportX, supportY, 9, 9, -1);
-  capsule(buf, shoulderX - 3, shoulderY + 2, rearElbow.x, rearElbow.y, 1.35, suit);
-  capsule(buf, rearElbow.x, rearElbow.y, handX, handY, 1.2, suit);
-  capsule(buf, shoulderX + 1, shoulderY + 1, frontElbow.x, frontElbow.y, 1.4, suit);
-  capsule(buf, frontElbow.x, frontElbow.y, supportX, supportY, 1.2, suit);
-  box(buf, handX - 1, handY - 1, 3, 2, pal.d);
-  box(buf, supportX - 1, supportY - 1, 3, 2, pal.d);
+  const supportY = shoulderY + Math.sin(pitch) * guardDist + 3.2 + (dead ? crumple * 10 : 0);
+  const rearElbow = solveIK(shoulderX - 4, shoulderY + 3, handX, handY, 8, 8, 1);
+  const frontElbow = solveIK(shoulderX + 2, shoulderY + 2, supportX, supportY + 1, 9, 9, -1);
+  capsule(buf, shoulderX - 4, shoulderY + 3, rearElbow.x, rearElbow.y, 2.15, rearSuit);
+  capsule(buf, rearElbow.x, rearElbow.y, handX, handY, 1.9, rearSuit);
+  capsule(buf, shoulderX + 2, shoulderY + 2, frontElbow.x, frontElbow.y, 2.2, suit);
+  capsule(buf, frontElbow.x, frontElbow.y, supportX, supportY, 1.95, suit);
+  box(buf, handX - 2, handY - 1, 4, 3, pal.d);
+  box(buf, supportX - 2, supportY - 1, 4, 3, pal.m);
 
   outline(buf);
   bootAt(farFoot, false);
@@ -649,52 +664,47 @@ function drawSpecialist(p, cosmetics, time) {
   kneePad(farKnee, false);
   kneePad(nearKnee, true);
 
-  // angular ballistic plate carrier, drawn after the outline so the edges stay sharp
   const plateTop = Math.round(chestY + 1);
-  const plateBot = Math.round(chestY + 9);
-  box(buf, chestX - 3, plateTop, 7, 1, "#0b0d10");
-  box(buf, chestX - 4, plateTop + 1, 1, plateBot - plateTop - 1, "#0b0d10");
-  box(buf, chestX + 4, plateTop + 1, 1, plateBot - plateTop - 1, "#0b0d10");
-  box(buf, chestX - 3, plateTop + 1, 7, Math.max(4, plateBot - plateTop - 1), pal.m);
-  box(buf, chestX - 2, plateTop + 1, 4, 2, pal.l);
-  put(buf, Math.round(chestX + 2), plateTop + 2, pal.h);
-  put(buf, Math.round(chestX - 2), plateTop + 2, pal.h);
-  box(buf, chestX - 3, plateTop + 3, 7, 1, pal.d);
-  box(buf, chestX - 3, plateTop + 5, 3, 3, pal.s);
-  box(buf, chestX + 1, plateTop + 5, 3, 3, pal.s);
-  put(buf, Math.round(chestX - 2), plateTop + 6, pal.d);
-  put(buf, Math.round(chestX + 2), plateTop + 6, pal.d);
-  box(buf, chestX - 2, plateBot, 5, 1, "#0b0d10");
-  if (pal.stripe) box(buf, chestX - 2, plateTop + 3, 5, 1, pal.stripe);
+  const plateBot = Math.round(hipY - 2);
+  box(buf, chestX - 5, plateTop, 11, 1, "#0b0d10");
+  box(buf, chestX - 6, plateTop + 1, 1, Math.max(4, plateBot - plateTop - 1), "#0b0d10");
+  box(buf, chestX + 6, plateTop + 1, 1, Math.max(4, plateBot - plateTop - 1), "#0b0d10");
+  box(buf, chestX - 5, plateTop + 1, 11, Math.max(6, plateBot - plateTop - 1), pal.m);
+  box(buf, chestX - 4, plateTop + 1, 6, 2, pal.l);
+  put(buf, Math.round(chestX + 3), plateTop + 2, pal.h);
+  put(buf, Math.round(chestX - 3), plateTop + 2, pal.h);
+  box(buf, chestX - 5, plateTop + 4, 11, 1, pal.d);
+  box(buf, chestX - 4, plateTop + 6, 4, 4, pal.s);
+  box(buf, chestX + 1, plateTop + 6, 4, 4, pal.s);
+  put(buf, Math.round(chestX - 2), plateTop + 7, pal.d);
+  put(buf, Math.round(chestX + 3), plateTop + 7, pal.d);
+  box(buf, chestX - 4, plateBot, 9, 1, "#0b0d10");
+  if (pal.stripe) box(buf, chestX - 3, plateTop + 4, 7, 1, pal.stripe);
   if (p.hp < p.maxHp * 0.5) {
-    put(buf, Math.round(chestX + 3), plateTop + 7, PAL.blood);
-    put(buf, Math.round(chestX + 3), plateTop + 9, PAL.bloodDeep);
+    put(buf, Math.round(chestX + 4), plateTop + 8, PAL.blood);
+    put(buf, Math.round(chestX + 4), plateTop + 10, PAL.bloodDeep);
   }
 
-  // belt and pouches
-  box(buf, hipX - 4, hipY - 1, 9, 2, pal.k);
-  box(buf, hipX - 3, hipY - 1, 7, 1, pal.d);
+  box(buf, hipX - 6, hipY - 1, 13, 3, pal.k);
+  box(buf, hipX - 5, hipY - 1, 11, 1, pal.d);
   put(buf, Math.round(hipX), Math.round(hipY), pal.h);
-  box(buf, hipX + 3, hipY + 1, 3, 3, pal.m);
-  box(buf, hipX - 5, hipY + 1, 3, 3, pal.d);
-  put(buf, Math.round(hipX + 4), Math.round(hipY + 2), pal.l);
-  put(buf, Math.round(hipX - 4), Math.round(hipY + 2), pal.m);
+  box(buf, hipX + 4, hipY + 1, 4, 4, pal.m);
+  box(buf, hipX - 8, hipY + 1, 4, 4, pal.d);
+  put(buf, Math.round(hipX + 5), Math.round(hipY + 2), pal.l);
+  put(buf, Math.round(hipX - 6), Math.round(hipY + 2), pal.m);
 
-  // clean angled shoulder pads
-  box(buf, chestX - 7, chestY + 1, 4, 3, "#0b0d10");
-  box(buf, chestX - 6, chestY + 1, 3, 2, pal.l);
-  put(buf, Math.round(chestX - 6), Math.round(chestY + 1), pal.h);
-  put(buf, Math.round(chestX - 4), Math.round(chestY + 2), pal.m);
-  box(buf, chestX + 3, chestY, 5, 3, "#0b0d10");
-  box(buf, chestX + 3, chestY + 1, 4, 2, pal.l);
-  put(buf, Math.round(chestX + 4), Math.round(chestY + 1), pal.h);
-  put(buf, Math.round(chestX + 6), Math.round(chestY + 1), pal.m);
-  put(buf, Math.round(chestX + 6), Math.round(chestY + 2), pal.d);
+  box(buf, chestX - 9, chestY + 1, 5, 4, "#0b0d10");
+  box(buf, chestX - 8, chestY + 1, 4, 3, pal.l);
+  put(buf, Math.round(chestX - 7), Math.round(chestY + 1), pal.h);
+  box(buf, chestX + 4, chestY, 6, 4, "#0b0d10");
+  box(buf, chestX + 4, chestY + 1, 5, 3, pal.l);
+  put(buf, Math.round(chestX + 6), Math.round(chestY + 1), pal.h);
+  put(buf, Math.round(chestX + 8), Math.round(chestY + 2), pal.d);
 
-  const helmX = neckX + 1 + pitch * 0.4;
-  const helmY = neckY - 5 + pitch * 1.4;
+  const helmX = neckX + 1 + pitch * 1.6;
+  const helmY = neckY - 6 + pitch * 5.4;
   stampRotated(buf, helmetBuffer(pal, visor), 8, 7, helmX, helmY, 0);
-  return { canvas: bufCanvas(buf), ox, oy: feet, pitch, handX, handY };
+  return { canvas: bufCanvas(buf), ox, oy: feet, pitch, handX, handY, supportX, supportY };
 }
 
 const poseCache = new Map();
@@ -712,22 +722,39 @@ export function drawPlayer(ctx, p, cosmetics, time) {
   const pitchKey = Math.round(localPitch(p.aim || 0, face) * 28);
   const walkKey = p.moving ? Math.round((((p.walk || 0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) * 3) : 0;
   const led = (time % 2.4) < 0.16 ? 1 : 0;
-  const key = ["p9", cosmetics.suit, cosmetics.visor, p.gun || "pistol", pitchKey, walkKey, p.crouch ? 1 : 0, p.moving ? 1 : 0, p.backpedal ? 1 : 0, p.hp < p.maxHp * 0.38 ? 1 : 0, p.hp < p.maxHp * 0.5 ? 1 : 0, Math.round((p.recoil || 0) * 2), Math.round((p.crumple || 0) * 6), led].join(":");
+  const key = ["p10", cosmetics.suit, cosmetics.visor, p.gun || "pistol", pitchKey, walkKey, p.crouch ? 1 : 0, p.moving ? 1 : 0, p.backpedal ? 1 : 0, p.hp < p.maxHp * 0.38 ? 1 : 0, p.hp < p.maxHp * 0.5 ? 1 : 0, Math.round((p.recoil || 0) * 2), Math.round((p.crumple || 0) * 6), Math.round((p.gunTuck || 0) * 8), led].join(":");
   const built = cachedPose(key, () => drawSpecialist(p, cosmetics, time));
   const dx = Math.round(p.x) - (face > 0 ? built.ox : built.canvas.width - built.ox);
   const dy = Math.round(p.y) - built.oy;
-  ctx.fillStyle = "rgba(0,0,0,0.4)";
-  ctx.fillRect(Math.round(p.x) - 10, Math.round(p.y) - 1, 22, 2);
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.fillRect(Math.round(p.x) - 12, Math.round(p.y) - 1, 26, 2);
   blit(ctx, built.canvas, dx, dy, face < 0);
 
   const pitch = built.pitch;
   const aim = face > 0 ? pitch : Math.PI - pitch;
-  const handX = face > 0 ? dx + built.handX : dx + built.canvas.width - built.handX;
-  const handY = dy + built.handY;
+  let handX = face > 0 ? dx + built.handX : dx + built.canvas.width - built.handX;
+  let handY = dy + built.handY;
+  let supportX = face > 0 ? dx + built.supportX : dx + built.canvas.width - built.supportX;
+  let supportY = dy + built.supportY;
   if ((p.crumple || 0) < 0.7) {
     drawGunRotated(ctx, p.gun || "pistol", handX, handY, aim, p.recoil || 0);
+    const pal = suitOf(cosmetics.suit);
+    const glove = (x, y, lit) => {
+      const gx = Math.round(x);
+      const gy = Math.round(y);
+      ctx.fillStyle = "#0b0d10";
+      ctx.fillRect(gx - 3, gy - 3, 7, 6);
+      ctx.fillStyle = lit ? pal.l : pal.m;
+      ctx.fillRect(gx - 2, gy - 2, 5, 4);
+      ctx.fillStyle = pal.h;
+      ctx.fillRect(gx - 1, gy - 1, 2, 1);
+      ctx.fillStyle = "#efe2b8";
+      ctx.fillRect(gx, gy, 1, 1);
+    };
+    glove(handX - Math.sin(aim) * 1, handY + Math.cos(aim) * 2, false);
+    glove(supportX, supportY + 1, true);
     if (p.lamp) {
-      const len = gunLength(p.gun) * 0.62;
+      const len = gunLength(p.gun) * 0.62 * (1 - (p.gunTuck || 0) * 0.45);
       const lx = handX + Math.cos(aim) * len - Math.sin(aim) * 3;
       const ly = handY + Math.sin(aim) * len + Math.cos(aim) * 3;
       ctx.fillStyle = "#efe2b8";
@@ -741,7 +768,7 @@ function drawHusk(ctx, m, time) {
   const walkKey = Math.round((((m.walk || 0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) * 2);
   const jawKey = Math.sin(time * 4.2 + (m.id || 0)) > 0 ? 1 : 0;
   const twitchKey = Math.sin(time * 9 + (m.id || 0)) > 0.72 ? 1 : 0;
-  const cacheKey = ["h6", walkKey, jawKey, twitchKey, Math.round((m.crumple || 0) * 5)].join(":");
+  const cacheKey = ["h7", walkKey, jawKey, twitchKey, Math.round((m.crumple || 0) * 5)].join(":");
   const cached = poseCache.get(cacheKey);
   if (cached) {
     const dx = Math.round(m.x) - (face > 0 ? cached.ox : cached.canvas.width - cached.ox);
@@ -753,75 +780,69 @@ function drawHusk(ctx, m, time) {
   const phase = m.walk || 0;
   const twitch = Math.sin(time * 9 + (m.id || 0)) > 0.72 ? 2 : 0;
   const jaw = 3 + (Math.sin(time * 4.2 + (m.id || 0)) > 0 ? 3 : 0);
-  const buf = makeBuf(108, 86);
-  const flesh = ["#161210", "#2a221c", "#3c3228", "#524438"];
+  const buf = makeBuf(124, 92);
+  const flesh = ["#241c18", "#3a2e26", "#524438", "#6a5848"];
   const rag = ["#0c0a09", "#1a1614", "#2c2824", "#403a34"];
   const bone = ["#4a443c", "#6a6256", "#8a8070", "#b0a690"];
   const gore = ["#2a0c10", "#4c1014", "#6a181c", "#7a2428"];
-  const ox = 40;
-  const feet = 82;
+  const ox = 46;
+  const feet = 88;
   const step = Math.sin(phase);
-  const hipY = feet - 24 + crumple * 12;
-  const chestY = hipY - 15 + crumple * 6;
-  const headX = ox + 16 + twitch;
-  const headY = chestY - 14 + crumple * 8;
+  const hipY = feet - 26 + crumple * 12;
+  const chestY = hipY - 16 + crumple * 6;
+  const headX = ox + 15 + twitch;
+  const headY = chestY - 15 + crumple * 8;
 
-  const farFoot = { x: ox - 16 - step * 5, y: feet - Math.max(0, -step) * 2 };
-  const nearFoot = { x: ox + 18 + step * 5, y: feet - Math.max(0, step) * 3 };
+  const farFoot = { x: ox - 14 - step * 4, y: feet - Math.max(0, -step) * 2 };
+  const nearFoot = { x: ox + 16 + step * 4, y: feet - Math.max(0, step) * 3 };
   if (dead) { farFoot.x = ox - 18; nearFoot.x = ox + 20; farFoot.y = feet; nearFoot.y = feet; }
-  const farKnee = solveIK(ox - 3, hipY, farFoot.x, farFoot.y - 2, 12, 13, -1);
-  const nearKnee = solveIK(ox + 3, hipY, nearFoot.x, nearFoot.y - 2, 12, 12, 1);
-  capsule(buf, ox - 3, hipY, farKnee.x, farKnee.y, 1.7, flesh);
-  capsule(buf, farKnee.x, farKnee.y, farFoot.x, farFoot.y - 1, 1.35, bone);
-  ellipse(buf, farFoot.x, farFoot.y - 1, 3.6, 1.4, flesh);
-  capsule(buf, ox + 3, hipY, nearKnee.x, nearKnee.y, 1.8, flesh);
-  capsule(buf, nearKnee.x, nearKnee.y, nearFoot.x, nearFoot.y - 1, 1.4, bone);
-  ellipse(buf, nearFoot.x + 1, nearFoot.y - 1, 3.8, 1.5, flesh);
+  const farKnee = solveIK(ox - 4, hipY, farFoot.x, farFoot.y - 2, 13, 14, 1);
+  const nearKnee = solveIK(ox + 4, hipY, nearFoot.x, nearFoot.y - 2, 13, 13, -1);
+  capsule(buf, ox - 4, hipY, farKnee.x, farKnee.y, 3.5, flesh);
+  capsule(buf, farKnee.x, farKnee.y, farFoot.x, farFoot.y - 1, 2.8, flesh);
+  ellipse(buf, farFoot.x, farFoot.y - 1, 5.2, 2.2, flesh);
+  capsule(buf, ox + 4, hipY, nearKnee.x, nearKnee.y, 3.7, flesh);
+  capsule(buf, nearKnee.x, nearKnee.y, nearFoot.x, nearFoot.y - 1, 2.9, flesh);
+  ellipse(buf, nearFoot.x + 1, nearFoot.y - 1, 5.4, 2.3, flesh);
   put(buf, Math.round(farKnee.x), Math.round(farKnee.y), bone[2]);
   put(buf, Math.round(nearKnee.x), Math.round(nearKnee.y), bone[2]);
+  put(buf, Math.round(farKnee.x + 1), Math.round(farKnee.y + 1), gore[1]);
 
-  // gaunt ribcage, not a covering blob
+  ellipse(buf, ox - 8, chestY + 2, 7, 6, flesh);
+  ellipse(buf, ox + 8, chestY + 1, 7.5, 6.2, flesh);
+  ellipse(buf, ox + 1, chestY + 8, 11, 12, flesh);
+  ellipse(buf, ox + 2, hipY - 1, 9, 7, flesh);
   poly(buf, [
-    [ox - 5, chestY + 1], [ox + 4, chestY - 4], [ox + 9, chestY + 1], [ox + 7, hipY + 2],
-    [ox - 4, hipY + 3], [ox - 7, chestY + 6],
-  ], flesh);
-  poly(buf, [
-    [ox - 2, chestY + 2], [ox + 6, chestY + 1], [ox + 5, hipY], [ox - 1, hipY + 1],
+    [ox - 2, chestY + 3], [ox + 8, chestY + 2], [ox + 7, hipY + 1], [ox - 1, hipY + 2],
   ], gore);
 
-  // wet crimson ribs
   for (let i = 0; i < 5; i++) {
-    const y = chestY + 1 + i * 2.4;
-    capsule(buf, ox, y, ox + 7, y + 0.4, 0.55, bone);
-    put(buf, Math.round(ox + 6), Math.round(y), gore[2]);
+    const y = chestY + 2 + i * 2.6;
+    capsule(buf, ox - 1, y, ox + 9, y + 0.5, 0.85, bone);
+    put(buf, Math.round(ox + 8), Math.round(y), gore[2]);
   }
-  capsule(buf, ox + 3, chestY + 1, ox + 4, hipY - 1, 0.7, gore);
+  capsule(buf, ox + 4, chestY + 2, ox + 5, hipY, 1.1, gore);
 
-  // tattered EVA rags hanging off the frame
-  capsule(buf, ox - 6, chestY + 2, ox - 10, hipY + 8, 1.15, rag);
-  capsule(buf, ox + 6, chestY + 3, ox + 9, hipY + 6, 1.0, rag);
-  capsule(buf, ox - 4, hipY + 2, ox - 8, feet - 10, 0.9, rag);
-  capsule(buf, ox + 2, hipY + 2, ox + 1, feet - 12, 0.85, rag);
-  put(buf, Math.round(ox - 9), Math.round(hipY + 6), rag[3]);
+  capsule(buf, ox - 8, chestY + 4, ox - 13, hipY + 10, 2.1, rag);
+  capsule(buf, ox + 8, chestY + 5, ox + 12, hipY + 8, 1.9, rag);
+  capsule(buf, ox - 5, hipY + 3, ox - 10, feet - 12, 1.7, rag);
+  capsule(buf, ox + 3, hipY + 3, ox + 2, feet - 14, 1.6, rag);
+  put(buf, Math.round(ox - 11), Math.round(hipY + 8), rag[3]);
 
   const armSwing = Math.sin(phase) * 3;
-  capsule(buf, ox - 5, chestY + 2, ox - 14, chestY + 14 + armSwing, 1.25, flesh);
-  capsule(buf, ox - 14, chestY + 14 + armSwing, ox - 20, feet - 12, 1.05, bone);
-  put(buf, Math.round(ox - 23), feet - 11, bone[3]);
-  put(buf, Math.round(ox - 21), feet - 8, bone[2]);
-  put(buf, Math.round(ox - 24), feet - 7, bone[3]);
-  capsule(buf, ox + 8, chestY + 1, ox + 20, chestY + 12 - armSwing, 1.2, flesh);
-  capsule(buf, ox + 20, chestY + 12 - armSwing, ox + 26, feet - 16, 1.0, bone);
-  put(buf, Math.round(ox + 29), feet - 15, bone[3]);
-  put(buf, Math.round(ox + 27), feet - 12, bone[2]);
-  put(buf, Math.round(ox + 30), feet - 11, bone[3]);
+  capsule(buf, ox - 8, chestY + 3, ox - 16, chestY + 16 + armSwing, 2.9, flesh);
+  capsule(buf, ox - 16, chestY + 16 + armSwing, ox - 22, feet - 14, 2.4, flesh);
+  put(buf, Math.round(ox - 25), feet - 13, bone[3]);
+  put(buf, Math.round(ox - 23), feet - 10, bone[2]);
+  put(buf, Math.round(ox - 26), feet - 9, bone[3]);
+  capsule(buf, ox + 9, chestY + 2, ox + 20, chestY + 14 - armSwing, 2.8, flesh);
+  capsule(buf, ox + 20, chestY + 14 - armSwing, ox + 27, feet - 18, 2.3, flesh);
+  put(buf, Math.round(ox + 30), feet - 17, bone[3]);
+  put(buf, Math.round(ox + 28), feet - 14, bone[2]);
+  put(buf, Math.round(ox + 31), feet - 13, bone[3]);
 
-  // craned neck, hollow sockets, slack split jaw
-  capsule(buf, ox + 4, chestY - 1, headX - 1, headY + 5, 1.25, flesh);
-  poly(buf, [
-    [headX - 4, headY + 1], [headX - 2, headY - 5], [headX + 3, headY - 6], [headX + 7, headY - 3],
-    [headX + 6, headY + 1], [headX + 2, headY + 3], [headX - 3, headY + 3],
-  ], bone);
+  capsule(buf, ox + 4, chestY - 1, headX - 1, headY + 6, 3.3, flesh);
+  ellipse(buf, headX + 1, headY, 7.2, 6.4, bone);
   put(buf, Math.round(headX + 1), Math.round(headY - 2), "#070605");
   put(buf, Math.round(headX + 2), Math.round(headY - 2), "#070605");
   put(buf, Math.round(headX + 1), Math.round(headY - 1), "#100e0c");
@@ -829,11 +850,17 @@ function drawHusk(ctx, m, time) {
   put(buf, Math.round(headX + 5), Math.round(headY - 2), "#070605");
   put(buf, Math.round(headX + 6), Math.round(headY - 1), "#070605");
   put(buf, Math.round(headX + 5), Math.round(headY - 1), "#100e0c");
-  capsule(buf, headX + 1, headY + 2, headX + 8, headY + jaw + 1, 1.05, flesh);
-  capsule(buf, headX + 2, headY + 3, headX + 7, headY + jaw + 2, 0.7, gore);
-  put(buf, Math.round(headX + 4), Math.round(headY + 3), "#070605");
-  put(buf, Math.round(headX + 6), Math.round(headY + jaw + 1), gore[3]);
-  put(buf, Math.round(headX - 1), Math.round(headY - 3), gore[1]);
+  capsule(buf, headX + 1, headY + 3, headX + 9, headY + jaw + 2, 1.8, flesh);
+  capsule(buf, headX + 2, headY + 4, headX + 8, headY + jaw + 3, 1.1, gore);
+  put(buf, Math.round(headX + 4), Math.round(headY + 4), "#070605");
+  put(buf, Math.round(headX + 6), Math.round(headY + jaw + 2), gore[3]);
+  put(buf, Math.round(headX - 2), Math.round(headY - 3), gore[1]);
+  for (let y = Math.round(chestY); y < Math.round(hipY + 8); y++) {
+    for (let x = ox - 12; x < ox + 14; x++) {
+      if (alphaAt(buf, x, y) < 20) continue;
+      if (((x * 5 + y * 3) & 7) === 0) put(buf, x, y, flesh[0]);
+    }
+  }
 
   outline(buf);
   const canvas = bufCanvas(buf);
@@ -847,7 +874,7 @@ function drawSkitterer(ctx, m, time) {
   const frozen = !!m.frozen;
   const walkKey = frozen ? 0 : Math.round((((m.walk || 0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) * 2);
   const mandKey = Math.sin(time * 8) > 0 ? 1 : 0;
-  const skKey = ["s5", walkKey, mandKey, m.ceil ? 1 : 0, frozen ? 1 : 0, Math.round((m.crumple || 0) * 4)].join(":");
+  const skKey = ["s6", walkKey, mandKey, m.ceil ? 1 : 0, frozen ? 1 : 0, Math.round((m.crumple || 0) * 4)].join(":");
   const skHit = poseCache.get(skKey);
   if (skHit) {
     const dx = Math.round(m.x) - (face > 0 ? skHit.ox : skHit.canvas.width - skHit.ox);
@@ -863,22 +890,31 @@ function drawSkitterer(ctx, m, time) {
   const dead = (m.crumple || 0) > 0;
   const crumple = Math.min(1, m.crumple || 0);
   const phase = frozen ? 0.15 : (m.walk || 0);
-  const buf = makeBuf(128, 64);
+  const buf = makeBuf(148, 78);
   const bone = ["#5a5348", "#7a7164", "#9a8e7c", "#c2b6a2"];
-  const shell = ["#161412", "#2a2622", "#403a34", "#565048"];
+  const shell = ["#1c1916", "#342e28", "#4a433c", "#625a50"];
   const bruise = ["#241c20", "#3a2c32", "#524044", "#685458"];
-  const ox = 56;
-  const feet = 60;
-  const bodyY = (m.ceil ? 16 : 18) + crumple * 8;
+  const ox = 64;
+  const feet = 74;
+  const bodyY = (m.ceil ? 20 : 24) + crumple * 8;
 
-  capsule(buf, ox - 24, bodyY + 1, ox + 14, bodyY - 2, 4.2, shell);
-  capsule(buf, ox - 18, bodyY + 3, ox + 10, bodyY + 1, 2.1, bruise);
+  ellipse(buf, ox - 16, bodyY + 2, 16, 9, shell);
+  ellipse(buf, ox + 2, bodyY, 15, 10, shell);
+  ellipse(buf, ox - 6, bodyY + 4, 12, 6, bruise);
+  capsule(buf, ox - 26, bodyY + 2, ox + 16, bodyY - 1, 7.4, shell);
+  capsule(buf, ox - 18, bodyY + 4, ox + 12, bodyY + 2, 3.6, bruise);
   for (let i = 0; i < 8; i++) {
-    const x = ox - 20 + i * 4.4;
-    const y = bodyY - 5 + Math.sin(i * 0.8) * 0.5;
-    capsule(buf, x, y, x + 0.3, y + 5, 0.6, bone);
-    put(buf, Math.round(x), Math.round(y - 3), bone[3]);
-    put(buf, Math.round(x + 1), Math.round(y - 4), bone[2]);
+    const x = ox - 22 + i * 4.6;
+    const y = bodyY - 7 + Math.sin(i * 0.8) * 0.6;
+    capsule(buf, x, y, x + 0.4, y + 7, 1.15, bone);
+    put(buf, Math.round(x), Math.round(y - 4), bone[3]);
+    put(buf, Math.round(x + 1), Math.round(y - 5), bone[2]);
+  }
+  for (let y = Math.round(bodyY - 10); y < Math.round(bodyY + 12); y++) {
+    for (let x = ox - 30; x < ox + 20; x++) {
+      if (alphaAt(buf, x, y) < 20) continue;
+      if (((x * 7 + y * 5) & 7) === 0) put(buf, x, y, shell[0]);
+    }
   }
 
   const legs = [
@@ -890,27 +926,25 @@ function drawSkitterer(ctx, m, time) {
     const raised = leg[3] && !dead;
     const lift = frozen || dead ? (raised ? 8 : 0) : Math.max(0, Math.sin(phase * 2.4 + leg[2])) * 5 + (raised ? 7 : 0);
     const hipX = ox + leg[0];
-    const hipY = bodyY + 2;
-    const footX = hipX + leg[1] * (10 + swing * 3.4) + (raised ? 4 : -2);
+    const hipY = bodyY + 4;
+    const footX = hipX + leg[1] * (11 + swing * 3.4) + (raised ? 4 : -2);
     const footY = feet - lift;
-    const knee = solveIK(hipX, hipY, footX, footY, 11, 12, leg[1]);
-    capsule(buf, hipX, hipY, knee.x, knee.y, 1.15, shell);
-    ellipse(buf, knee.x, knee.y, 1.7, 1.5, bone);
-    capsule(buf, knee.x, knee.y, footX, footY, 0.9, bone);
-    put(buf, Math.round(footX), Math.round(footY), bone[3]);
-    put(buf, Math.round(footX + leg[1]), Math.round(footY - 1), bone[2]);
+    const knee = solveIK(hipX, hipY, footX, footY, 12, 13, leg[1]);
+    capsule(buf, hipX, hipY, knee.x, knee.y, 3.5, shell);
+    ellipse(buf, knee.x, knee.y, 3.4, 3.1, bone);
+    capsule(buf, knee.x, knee.y, footX, footY, 2.45, bone);
+    capsule(buf, footX, footY, footX + leg[1] * 3, footY + 1, 0.9, bone);
+    put(buf, Math.round(footX + leg[1] * 3), Math.round(footY + 1), bone[3]);
   });
 
-  const hx = ox + 22;
+  const hx = ox + 24;
   const hy = bodyY - 1;
-  poly(buf, [
-    [hx - 5, hy + 1], [hx - 2, hy - 4], [hx + 5, hy - 5], [hx + 9, hy - 1], [hx + 6, hy + 4], [hx, hy + 3], [hx - 4, hy + 2],
-  ], shell);
+  ellipse(buf, hx + 1, hy, 8, 6.2, shell);
   const mand = Math.sin(time * 8) * 1.8;
-  capsule(buf, hx + 4, hy + 1, hx + 13, hy + 4 + mand, 0.8, bone);
-  capsule(buf, hx + 4, hy, hx + 13, hy - 3 - mand, 0.8, bone);
+  capsule(buf, hx + 5, hy + 1, hx + 15, hy + 5 + mand, 1.5, bone);
+  capsule(buf, hx + 5, hy, hx + 15, hy - 4 - mand, 1.5, bone);
   put(buf, hx + 3, hy - 2, "#120e0c");
-  put(buf, hx + 6, hy - 2, "#0a0807");
+  put(buf, hx + 7, hy - 2, "#0a0807");
 
   outline(buf);
   const canvas = bufCanvas(buf);
@@ -930,7 +964,7 @@ function drawBrute(ctx, m, time) {
   const face = m.face || 1;
   const walkKey = Math.round((((m.walk || 0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) * 2);
   const cableKey = Math.round((Math.sin(time * 1.5) + 1) * 2);
-  const brKey = ["b9", walkKey, cableKey, Math.round((m.crumple || 0) * 4), (m.hp || 1) < (m.maxHp || 1) * 0.5 ? 1 : 0].join(":");
+  const brKey = ["b10", walkKey, cableKey, Math.round((m.crumple || 0) * 4), (m.hp || 1) < (m.maxHp || 1) * 0.5 ? 1 : 0].join(":");
   const brHit = poseCache.get(brKey);
   if (brHit) {
     const dx = Math.round(m.x) - (face > 0 ? brHit.ox : brHit.canvas.width - brHit.ox);
@@ -958,37 +992,37 @@ function drawBrute(ctx, m, time) {
   if (dead) { farFoot.x = ox - 24; nearFoot.x = ox + 26; farFoot.y = feet; nearFoot.y = feet; }
   const farKnee = solveIK(ox - 4, hipY, farFoot.x, farFoot.y - 3, 18, 19, -1);
   const nearKnee = solveIK(ox + 8, hipY, nearFoot.x, nearFoot.y - 3, 19, 19, 1);
-  capsule(buf, ox - 4, hipY, farKnee.x, farKnee.y, 5.2, flesh);
-  capsule(buf, farKnee.x, farKnee.y, farFoot.x, farFoot.y - 2, 4.4, bruise);
-  ellipse(buf, farFoot.x, farFoot.y - 1, 8, 3.1, flesh);
-  capsule(buf, ox + 8, hipY, nearKnee.x, nearKnee.y, 5.6, flesh);
-  capsule(buf, nearKnee.x, nearKnee.y, nearFoot.x, nearFoot.y - 2, 4.6, rust);
-  ellipse(buf, nearFoot.x + 2, nearFoot.y - 1, 9, 3.3, rust);
+  capsule(buf, ox - 4, hipY, farKnee.x, farKnee.y, 6.4, flesh);
+  capsule(buf, farKnee.x, farKnee.y, farFoot.x, farFoot.y - 2, 5.4, bruise);
+  ellipse(buf, farFoot.x, farFoot.y - 1, 9.2, 3.6, flesh);
+  capsule(buf, ox + 8, hipY, nearKnee.x, nearKnee.y, 6.8, flesh);
+  capsule(buf, nearKnee.x, nearKnee.y, nearFoot.x, nearFoot.y - 2, 5.6, rust);
+  ellipse(buf, nearFoot.x + 2, nearFoot.y - 1, 10, 3.8, rust);
 
-  // hunched organic mass, uneven and multi-tone
-  poly(buf, [
-    [ox - 14, chestY + 14], [ox - 12, chestY + 2], [ox + 4, chestY + 6], [ox + 16, chestY + 18],
-    [ox + 10, hipY + 8], [ox - 8, hipY + 10], [ox - 16, hipY + 2],
-  ], flesh);
-  poly(buf, [
-    [ox - 6, chestY + 6], [ox + 8, chestY + 4], [ox + 10, chestY + 16], [ox - 2, chestY + 18],
-  ], bruise);
-  // massive uneven shoulders
-  poly(buf, [
-    [ox - 28, chestY + 8], [ox - 20, chestY - 18], [ox - 6, chestY - 20], [ox + 1, chestY - 6], [ox - 12, chestY + 8],
-  ], flesh);
-  poly(buf, [
-    [ox + 4, chestY - 12], [ox + 20, chestY - 18], [ox + 32, chestY - 4], [ox + 24, chestY + 10], [ox + 8, chestY + 4],
-  ], bruise);
-  // torn rusted hull plating embedded in the hunch
-  poly(buf, [
-    [ox - 16, chestY - 8], [ox - 4, chestY - 14], [ox + 2, chestY - 6], [ox - 8, chestY - 2], [ox - 18, chestY - 2],
-  ], plate);
-  poly(buf, [
-    [ox + 10, chestY - 6], [ox + 24, chestY - 2], [ox + 20, chestY + 8], [ox + 8, chestY + 4],
-  ], rust);
-  put(buf, ox - 8, chestY - 10, plate[3]);
-  put(buf, ox + 16, chestY, rust[3]);
+  ellipse(buf, ox - 2, chestY + 12, 18, 16, flesh);
+  ellipse(buf, ox + 4, hipY - 2, 16, 12, bruise);
+  ellipse(buf, ox - 8, chestY + 6, 12, 11, flesh);
+  ellipse(buf, ox - 18, chestY - 4, 15, 13, flesh);
+  ellipse(buf, ox - 8, chestY - 12, 13, 11, flesh);
+  ellipse(buf, ox + 16, chestY - 8, 14, 12, bruise);
+  ellipse(buf, ox + 24, chestY + 2, 11, 10, flesh);
+  ellipse(buf, ox + 6, chestY - 14, 10, 8, bruise);
+  ellipse(buf, ox - 24, chestY + 6, 8, 7, bruise);
+  ellipse(buf, ox - 12, chestY - 8, 8, 5, plate);
+  ellipse(buf, ox + 14, chestY - 2, 7, 5, rust);
+  put(buf, ox - 10, chestY - 12, plate[3]);
+  put(buf, ox + 18, chestY, rust[3]);
+  put(buf, ox - 20, chestY - 8, bone[2]);
+  put(buf, ox + 26, chestY - 6, bone[1]);
+  put(buf, ox - 6, chestY - 16, bone[3]);
+  for (let y = Math.round(chestY - 20); y < Math.round(hipY + 12); y++) {
+    for (let x = ox - 32; x < ox + 34; x++) {
+      if (alphaAt(buf, x, y) < 20) continue;
+      const g = (x * 9 + y * 5) & 7;
+      if (g === 0) put(buf, x, y, flesh[0]);
+      else if (g === 3) put(buf, x, y, bruise[1]);
+    }
+  }
 
   // glistening exposed ribs and spine
   for (let i = 0; i < 6; i++) {
@@ -1010,8 +1044,8 @@ function drawBrute(ctx, m, time) {
   const smash = Math.max(0, Math.sin(phase));
   const smashX = ox + 34 + smash * 4;
   const smashY = hipY + 22 - smash * 6 + crumple * 10;
-  capsule(buf, ox + 16, chestY + 8, smashX, smashY - 14, 6.4, flesh);
-  capsule(buf, smashX, smashY - 14, smashX + 8, smashY - 2, 5.2, bruise);
+  capsule(buf, ox + 16, chestY + 8, smashX, smashY - 14, 7.4, flesh);
+  capsule(buf, smashX, smashY - 14, smashX + 8, smashY - 2, 6.2, bruise);
   ellipse(buf, smashX + 10, smashY + 1, 8, 4.4, rust);
   capsule(buf, smashX + 12, smashY, smashX + 18, smashY + 4, 1.1, bone);
   capsule(buf, smashX + 10, smashY + 2, smashX + 16, smashY + 7, 1.0, bone);
@@ -1019,8 +1053,8 @@ function drawBrute(ctx, m, time) {
 
   // smaller twitching withered arm
   const twitch = Math.sin(time * 7) * 2;
-  capsule(buf, ox - 16, chestY + 6, ox - 28, chestY + 18 + twitch, 2.6, flesh);
-  capsule(buf, ox - 28, chestY + 18 + twitch, ox - 32, hipY + 8, 2.0, bruise);
+  capsule(buf, ox - 16, chestY + 6, ox - 28, chestY + 18 + twitch, 3.6, flesh);
+  capsule(buf, ox - 28, chestY + 18 + twitch, ox - 32, hipY + 8, 3.0, bruise);
   put(buf, Math.round(ox - 34), Math.round(hipY + 10), bone[2]);
 
   // sunken screaming jaw tucked between the shoulders

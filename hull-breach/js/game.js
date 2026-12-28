@@ -101,8 +101,27 @@ function visibility(ox, oy, aim, half, range, segs) {
 
 function monsterHeight(m) {
   if (m.type === "brute") return 118;
-  if (m.type === "stalker") return m.ceil ? 28 : 40;
-  return 64;
+  if (m.type === "stalker") return m.ceil ? 32 : 46;
+  return 68;
+}
+
+function propBox(p) {
+  if (p.kind !== "crate" && p.kind !== "locker" && p.kind !== "cryo") return null;
+  const hw = p.kind === "crate" ? 14 : 12;
+  const h = p.kind === "crate" ? 24 : p.kind === "locker" ? 44 : 52;
+  return { x0: p.x - hw, x1: p.x + hw, y0: p.y - h, y1: p.y };
+}
+
+function rayCircle(ox, oy, dx, dy, cx, cy, r, maxD) {
+  const fx = ox - cx;
+  const fy = oy - cy;
+  const b = fx * dx + fy * dy;
+  const c = fx * fx + fy * fy - r * r;
+  const disc = b * b - c;
+  if (disc < 0) return null;
+  const t = -b - Math.sqrt(disc);
+  if (t < 0.4 || t > maxD) return null;
+  return t;
 }
 
 export function createGame(canvas, audio, getSave, persist) {
@@ -156,6 +175,7 @@ export function createGame(canvas, audio, getSave, persist) {
   let dying = 0;
   let camFocusX = null;
   let mapLayer = null;
+  let grain = null;
 
   const ui = {
     hud: document.getElementById("hud"),
@@ -214,6 +234,18 @@ export function createGame(canvas, audio, getSave, persist) {
   function rebuildSegs() {
     segs = buildSegments(map, tileSolid);
     lightSegs = buildSegments(map, tileBlocksLight);
+    for (const p of map.props) {
+      const box = propBox(p);
+      if (!box) continue;
+      const add = (list) => {
+        list.push({ x1: box.x0, y1: box.y0, x2: box.x1, y2: box.y0 });
+        list.push({ x1: box.x0, y1: box.y1, x2: box.x1, y2: box.y1 });
+        list.push({ x1: box.x0, y1: box.y0, x2: box.x0, y2: box.y1 });
+        list.push({ x1: box.x1, y1: box.y0, x2: box.x1, y2: box.y1 });
+      };
+      add(segs);
+      add(lightSegs);
+    }
   }
 
   function gunState(id) {
@@ -251,6 +283,7 @@ export function createGame(canvas, audio, getSave, persist) {
       crumple: 0,
       gun: s.equipped,
       guns: {},
+      gunTuck: 0,
     };
     for (const gid of s.owned) player.guns[gid] = gunState(gid);
     if (!player.guns[player.gun]) player.gun = "pistol";
@@ -272,6 +305,8 @@ export function createGame(canvas, audio, getSave, persist) {
       hitch: 0,
       pool: 0,
       crumple: 0,
+      limbHurt: 0,
+      gunTuck: 0,
     }));
     for (const m of monsters) {
       const dx = m.x - map.spawn.x;
@@ -483,11 +518,78 @@ export function createGame(canvas, audio, getSave, persist) {
 
   function lampOrigin() {
     const len = gunLength(player.gun) * 0.62;
-    const reach = 10 + len;
+    const tuck = player.gunTuck || 0;
+    const reach = (10 + len) * (1 - tuck * 0.55);
     return {
       x: player.x + Math.cos(player.aim) * reach - Math.sin(player.aim) * 3,
       y: player.y - (player.crouch ? 30 : 40) + Math.sin(player.aim) * reach + Math.cos(player.aim) * 3,
     };
+  }
+
+  function pointBlocked(x, y) {
+    if (tileSolid(map, Math.floor(x / TILE), Math.floor(y / TILE))) return true;
+    for (const p of map.props) {
+      const box = propBox(p);
+      if (box && x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1) return true;
+    }
+    return false;
+  }
+
+  function updateGunTuck() {
+    const chestY = player.y - (player.crouch ? 28 : 42);
+    const reach = gunLength(player.gun) + 10;
+    let free = reach;
+    for (let d = 8; d <= reach; d += 2) {
+      const x = player.x + Math.cos(player.aim) * d;
+      const y = chestY + Math.sin(player.aim) * d;
+      if (pointBlocked(x, y)) {
+        free = Math.max(6, d - 3);
+        break;
+      }
+    }
+    const want = clamp(1 - free / reach, 0, 0.78);
+    player.gunTuck += (want - (player.gunTuck || 0)) * 0.45;
+  }
+
+  function monsterColliders(m) {
+    const face = m.face || 1;
+    if (m.type === "brute") {
+      return [
+        { part: "head", x: m.x + face * 3, y: m.y - 78, r: 13 },
+        { part: "torso", x: m.x, y: m.y - 50, r: 24 },
+        { part: "limb", x: m.x + face * 30, y: m.y - 26, r: 13 },
+        { part: "limb", x: m.x - face * 20, y: m.y - 42, r: 11 },
+        { part: "limb", x: m.x - face * 6, y: m.y - 16, r: 12 },
+        { part: "limb", x: m.x + face * 14, y: m.y - 16, r: 12 },
+      ];
+    }
+    if (m.type === "stalker") {
+      const bodyY = m.ceil ? m.y + 16 : m.y - 28;
+      return [
+        { part: "head", x: m.x + face * 26, y: bodyY - 1, r: 9 },
+        { part: "torso", x: m.x - face * 2, y: bodyY, r: 16 },
+        { part: "limb", x: m.x - face * 16, y: m.ceil ? m.y + 8 : m.y - 10, r: 8 },
+        { part: "limb", x: m.x + face * 8, y: m.ceil ? m.y + 8 : m.y - 10, r: 8 },
+        { part: "limb", x: m.x - face * 4, y: m.ceil ? m.y + 4 : m.y - 6, r: 7 },
+      ];
+    }
+    return [
+      { part: "head", x: m.x + face * 16, y: m.y - 56, r: 10 },
+      { part: "torso", x: m.x + face * 2, y: m.y - 36, r: 14 },
+      { part: "limb", x: m.x - face * 16, y: m.y - 28, r: 8 },
+      { part: "limb", x: m.x + face * 18, y: m.y - 26, r: 8 },
+      { part: "limb", x: m.x - face * 8, y: m.y - 12, r: 8 },
+      { part: "limb", x: m.x + face * 10, y: m.y - 12, r: 8 },
+    ];
+  }
+
+  function monsterBlocks(x, y, h) {
+    for (const m of monsters) {
+      if (m.dead || m.ceil) continue;
+      const hw = m.type === "brute" ? 18 : m.type === "stalker" ? 16 : 11;
+      if (Math.abs(x - m.x) < hw + 8 && y > m.y - monsterHeight(m) && y - h < m.y + 2) return true;
+    }
+    return false;
   }
 
   function fire() {
@@ -546,25 +648,19 @@ export function createGame(canvas, audio, getSave, persist) {
     const hits = [];
     for (const m of monsters) {
       if (m.dead) continue;
-      const h = monsterHeight(m);
-      const top = m.ceil ? m.y - 4 : m.y - h;
-      const bot = m.ceil ? m.y + h : m.y;
-      const halfW = m.type === "brute" ? 22 : m.type === "stalker" ? 20 : 12;
-      // sample along ray for AABB overlap
-      for (let d = 0; d < hit.d; d += 5) {
-        const x = ox + dx * d;
-        const y = oy + dy * d;
-        if (Math.abs(x - m.x) <= halfW && y >= top && y <= bot) {
-          hits.push({ m, d, x, y });
-          break;
-        }
+      let best = null;
+      for (const part of monsterColliders(m)) {
+        const d = rayCircle(ox, oy, dx, dy, part.x, part.y, part.r, hit.d);
+        if (d == null) continue;
+        if (!best || d < best.d) best = { m, d, x: ox + dx * d, y: oy + dy * d, part: part.part };
       }
+      if (best) hits.push(best);
     }
     hits.sort((a, b) => a.d - b.d);
     let used = 0;
     for (const h of hits) {
       if (used >= def.pierce) break;
-      hurtMonster(h.m, def.damage * dmgScale(), h.x, h.y);
+      hurtMonster(h.m, def.damage * dmgScale(), h.x, h.y, h.part);
       used++;
     }
     if (!used) {
@@ -573,20 +669,24 @@ export function createGame(canvas, audio, getSave, persist) {
     }
   }
 
-  function hurtMonster(m, dmg, hx, hy) {
-    m.hp -= dmg;
-    m.stagger = m.type === "brute" ? 0.18 : 0.3;
-    m.bleed = 2.6;
+  function hurtMonster(m, dmg, hx, hy, part = "torso") {
+    const head = part === "head";
+    const limb = part === "limb";
+    m.hp -= dmg * (head ? 2.35 : limb ? 0.72 : 1);
+    m.stagger = head ? (m.type === "brute" ? 0.42 : 0.7) : limb ? 0.38 : (m.type === "brute" ? 0.18 : 0.3);
+    m.bleed = limb ? 4.2 : head ? 3.4 : 2.6;
+    if (limb) m.limbHurt = 2.8;
     m.frozen = false;
     m.state = "chase";
-    for (let i = 0; i < 12; i++) {
+    const bits = head ? 20 : limb ? 14 : 12;
+    for (let i = 0; i < bits; i++) {
       particles.push({
         x: hx, y: hy,
-        vx: (Math.random() - 0.5) * 100,
-        vy: -40 - Math.random() * 80,
+        vx: (Math.random() - 0.5) * (head ? 140 : 100),
+        vy: -40 - Math.random() * (head ? 110 : 80),
         life: 0.3 + Math.random() * 0.25,
         color: i % 3 ? "#6a1010" : "#3a0808",
-        size: 1,
+        size: head && i % 4 === 0 ? 2 : 1,
       });
     }
     decals.push({ kind: "wall", x: m.x + m.face * 8, y: hy, w: 6, h: 16 + Math.random() * 16, a: 0.85 });
@@ -628,10 +728,9 @@ export function createGame(canvas, audio, getSave, persist) {
       }
     }
     for (const p of map.props) {
-      if (p.kind !== "crate" && p.kind !== "locker" && p.kind !== "cryo") continue;
-      const pw = p.kind === "crate" ? 14 : 12;
-      const ph = p.kind === "crate" ? 24 : p.kind === "locker" ? 44 : 52;
-      if (Math.abs(x - p.x) < hw + pw && y > p.y - ph && y - h < p.y) return true;
+      const box = propBox(p);
+      if (!box) continue;
+      if (x + hw > box.x0 && x - hw < box.x1 && y > box.y0 && y - h < box.y1) return true;
     }
     return false;
   }
@@ -677,7 +776,7 @@ export function createGame(canvas, audio, getSave, persist) {
     }
 
     const nx = player.x + player.vx * dt;
-    if (!solidBox(nx, player.y, 8, bodyH())) player.x = nx;
+    if (!solidBox(nx, player.y, 8, bodyH()) && !monsterBlocks(nx, player.y, bodyH())) player.x = nx;
     else player.vx = 0;
 
     const ny = player.y + player.vy * dt;
@@ -724,6 +823,7 @@ export function createGame(canvas, audio, getSave, persist) {
     }
     if (Math.cos(player.aim) < -0.05) player.face = -1;
     else if (Math.cos(player.aim) > 0.05) player.face = 1;
+    updateGunTuck();
 
     player.recoil = Math.max(0, player.recoil - dt * 10);
     player.hurt = Math.max(0, player.hurt - dt);
@@ -921,10 +1021,12 @@ export function createGame(canvas, audio, getSave, persist) {
         continue;
       }
       m.stagger = Math.max(0, m.stagger - dt);
+      m.limbHurt = Math.max(0, (m.limbHurt || 0) - dt);
       if (m.bleed > 0) {
         m.bleed -= dt;
         if (Math.random() < dt * 5) {
-          decals.push({ kind: "floor", x: m.x, y: floorYAt(m.x, m.y) - 2, w: 6, h: 2, a: 0.7 });
+          const limbX = m.x + (m.limbHurt > 0 ? m.face * 12 : 0);
+          decals.push({ kind: "floor", x: limbX, y: floorYAt(m.x, m.y) - 2, w: 6, h: 2, a: 0.7 });
         }
       }
       const sameLevel = Math.abs((m.ceil ? floorYAt(m.x, m.y) : m.y) - player.y) < 48;
@@ -948,6 +1050,7 @@ export function createGame(canvas, audio, getSave, persist) {
       let speed = m.type === "brute" ? 26 : m.type === "stalker" ? 24 : 32;
       if (wounded) speed *= m.type === "crew" ? 0.58 : 0.74;
       if (m.stagger > 0) speed *= 0.12;
+      if (m.limbHurt > 0) speed *= 0.58;
 
       // skitterer freezes at the edge of the beam, then scuttles
       if (m.type === "stalker" && lit && dist > 48 && dist < 140 && m.state !== "chase") {
@@ -967,7 +1070,16 @@ export function createGame(canvas, audio, getSave, persist) {
           m.face = dir;
           const step = speed * dt * (m.type === "stalker" && m.state === "chase" && dist < 140 ? 1.8 : 1);
           const nx = m.x + dir * step;
-          if (!tileSolid(map, Math.floor((nx + dir * 10) / TILE), Math.floor((m.y - 10) / TILE))) m.x = nx;
+          const hw = m.type === "brute" ? 16 : m.type === "stalker" ? 14 : 10;
+          const blockedTile = tileSolid(map, Math.floor((nx + dir * hw) / TILE), Math.floor((m.y - 10) / TILE));
+          const blockedProp = solidBox(nx, m.ceil ? m.y + monsterHeight(m) : m.y, hw, m.ceil ? 8 : monsterHeight(m));
+          const blockedPlayer = !m.ceil && Math.abs(nx - player.x) < hw + 8 && Math.abs(m.y - player.y) < 36;
+          let blockedMate = false;
+          for (const o of monsters) {
+            if (o === m || o.dead || !!o.ceil !== !!m.ceil) continue;
+            if (Math.abs(nx - o.x) < hw + 10 && Math.abs(m.y - o.y) < 28) blockedMate = true;
+          }
+          if (!blockedTile && !blockedProp && !blockedPlayer && !blockedMate) m.x = nx;
           m.walk += dt * (m.type === "brute" ? 4.2 : m.type === "stalker" ? 12 : wounded ? 4 : 7);
           if (m.type === "brute" && Math.sin(m.walk) > 0.96) {
             shake = Math.min(10, shake + 3.2);
@@ -985,7 +1097,7 @@ export function createGame(canvas, audio, getSave, persist) {
       m.attack -= dt;
       const reach = m.type === "brute" ? 22 : m.type === "stalker" ? 18 : 16;
       if (sameLevel && dist < reach && m.attack <= 0 && m.stagger <= 0 && !m.frozen && !(m.hitch > 0)) {
-        m.attack = m.type === "brute" ? 1.2 : 0.9;
+        m.attack = (m.type === "brute" ? 1.2 : 0.9) * (m.limbHurt > 0 ? 1.7 : 1);
         hurtPlayer(m.type === "brute" ? 26 : m.type === "stalker" ? 16 : 13);
         audio.rasp(m.type);
       }
@@ -1193,7 +1305,7 @@ export function createGame(canvas, audio, getSave, persist) {
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.globalCompositeOperation = "source-over";
     lctx.clearRect(0, 0, VIEW_W, VIEW_H);
-    lctx.fillStyle = fullLight ? "rgba(6, 8, 11, 0.12)" : "rgba(3, 4, 6, 0.70)";
+    lctx.fillStyle = fullLight ? "rgba(6, 8, 11, 0.16)" : "rgba(4, 5, 7, 0.92)";
     lctx.fillRect(0, 0, VIEW_W, VIEW_H);
     lctx.globalCompositeOperation = "destination-out";
 
@@ -1201,23 +1313,25 @@ export function createGame(canvas, audio, getSave, persist) {
     const sx = (wx) => (wx - cam.x) * z;
     const sy = (wy) => (wy - cam.y) * z;
     const c = lampOrigin();
-    punchLight(sx(player.x), sy(player.y - 28), 42 * z, 0.36);
+    punchLight(sx(player.x), sy(player.y - 28), 22 * z, 0.16);
 
     for (const L of map.lights) {
-      const flick = lightFlicker > 0 ? (Math.random() > 0.45 ? 0.15 : 1) : 0.55 + 0.45 * Math.abs(Math.sin(time * 1.4 + L.phase));
-      const strobe = 0.25 + 0.75 * Math.abs(Math.sin(time * Math.PI * 2 * 0.35 + L.phase));
-      punchLight(sx(L.x), sy(L.y), 68 * z, 0.48 * flick * strobe);
+      const flick = lightFlicker > 0 ? (Math.random() > 0.45 ? 0.12 : 1) : 0.45 + 0.55 * Math.abs(Math.sin(time * 1.4 + L.phase));
+      const strobe = 0.2 + 0.8 * Math.abs(Math.sin(time * Math.PI * 2 * 0.35 + L.phase));
+      punchLight(sx(L.x), sy(L.y), 46 * z, 0.34 * flick * strobe);
     }
     for (const n of map.notes) punchLight(sx(n.x), sy(n.y), 16 * z, 0.28);
     for (const seal of map.seals) punchLight(sx(seal.tx * TILE + 16), sy(player.y - 22), 14 * z, 0.2);
 
     if (muzzle > 0) punchLight(sx(c.x + Math.cos(player.aim) * 16), sy(c.y + Math.sin(player.aim) * 16), 110 * z, 0.95);
 
+    let beamPts = null;
     if (player.lamp) {
       const ox = c.x;
       const oy = c.y;
       const pts = visibility(ox, oy, player.aim, lampHalf(), lampRange(), nearbySegs(lightSegs, ox, oy, lampRange()));
       if (pts.length > 2) {
+        beamPts = pts;
         lctx.save();
         lctx.beginPath();
         lctx.moveTo(sx(ox), sy(oy));
@@ -1226,36 +1340,69 @@ export function createGame(canvas, audio, getSave, persist) {
         lctx.clip();
         const g = lctx.createRadialGradient(sx(ox), sy(oy), 8, sx(ox), sy(oy), lampRange() * z);
         g.addColorStop(0, "rgba(0,0,0,1)");
-        g.addColorStop(0.45, "rgba(0,0,0,0.94)");
-        g.addColorStop(0.8, "rgba(0,0,0,0.62)");
+        g.addColorStop(0.55, "rgba(0,0,0,0.96)");
+        g.addColorStop(0.82, "rgba(0,0,0,0.7)");
         g.addColorStop(1, "rgba(0,0,0,0)");
         lctx.fillStyle = g;
         lctx.fillRect(0, 0, VIEW_W, VIEW_H);
         lctx.restore();
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(sx(ox), sy(oy));
-        for (const p of pts) ctx.lineTo(sx(p.x), sy(p.y));
-        ctx.closePath();
-        ctx.clip();
-        const tint = LAMP_PAL[save().lampTint] || LAMP_PAL.white;
-        const tg = ctx.createRadialGradient(sx(ox), sy(oy), 6, sx(ox), sy(oy), lampRange() * z);
-        tg.addColorStop(0, `rgba(${tint[0]},${tint[1]},${tint[2]},0.34)`);
-        tg.addColorStop(0.55, `rgba(${tint[0]},${tint[1]},${tint[2]},0.16)`);
-        tg.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = tg;
-        ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-        for (const d of dust) {
-          ctx.fillStyle = "rgba(216, 206, 186, 0.38)";
-          ctx.fillRect(Math.round(sx(d.x)), Math.round(sy(d.y)), 1, 1);
-        }
-        ctx.restore();
       }
+    }
+
+    if (!fullLight) {
+      if (!grain || grain.width !== 64) {
+        grain = document.createElement("canvas");
+        grain.width = 64;
+        grain.height = 64;
+        const gg = grain.getContext("2d");
+        const img = gg.createImageData(64, 64);
+        const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+        for (let y = 0; y < 64; y++) {
+          for (let x = 0; x < 64; x++) {
+            const i = (y * 64 + x) * 4;
+            const t = bayer[((y & 3) << 2) + (x & 3)];
+            img.data[i] = 8;
+            img.data[i + 1] = 9;
+            img.data[i + 2] = 11;
+            img.data[i + 3] = t < 5 ? 70 : t < 10 ? 28 : 0;
+          }
+        }
+        gg.putImageData(img, 0, 0);
+      }
+    }
+
+    if (beamPts) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(sx(c.x), sy(c.y));
+      for (const p of beamPts) ctx.lineTo(sx(p.x), sy(p.y));
+      ctx.closePath();
+      ctx.clip();
+      const tint = LAMP_PAL[save().lampTint] || LAMP_PAL.white;
+      const tg = ctx.createRadialGradient(sx(c.x), sy(c.y), 6, sx(c.x), sy(c.y), lampRange() * z);
+      tg.addColorStop(0, `rgba(${tint[0]},${tint[1]},${tint[2]},0.42)`);
+      tg.addColorStop(0.55, `rgba(${tint[0]},${tint[1]},${tint[2]},0.2)`);
+      tg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = tg;
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      for (const speck of dust) {
+        ctx.fillStyle = "rgba(216, 206, 186, 0.38)";
+        ctx.fillRect(Math.round(sx(speck.x)), Math.round(sy(speck.y)), 1, 1);
+      }
+      ctx.restore();
     }
 
     lctx.globalCompositeOperation = "source-over";
     ctx.drawImage(light, 0, 0);
+    if (!fullLight && grain) {
+      ctx.drawImage(grain, 0, 0, VIEW_W, VIEW_H);
+      for (let i = 0; i < 48; i++) {
+        const gx = (i * 47 + Math.floor(time * 9) + (i % 5) * 11) % VIEW_W;
+        const gy = (i * 29 + Math.floor(time * 5)) % VIEW_H;
+        ctx.fillStyle = i % 3 === 0 ? "rgba(4, 5, 7, 0.45)" : "rgba(168, 156, 136, 0.12)";
+        ctx.fillRect(gx, gy, 1, 1);
+      }
+    }
 
     for (const L of map.lights) {
       const on = lightFlicker > 0 ? Math.random() > 0.5 : Math.sin(time * Math.PI * 2 * 0.35 + L.phase) > 0;
@@ -1282,7 +1429,7 @@ export function createGame(canvas, audio, getSave, persist) {
       return;
     }
     updateCamera();
-    ctx.fillStyle = "#050608";
+    ctx.fillStyle = "#040507";
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     ctx.save();
     ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
@@ -1493,11 +1640,13 @@ export function createGame(canvas, audio, getSave, persist) {
     stageCloseupSpecialist() {
       stageLineup();
       fullLight = true;
+      player.lamp = true;
       closeup = Math.max(3.4, (VIEW_H * 0.62) / PLAYER_H);
       camFocusX = null;
       monsters = [];
       player.gun = "carbine";
       if (!player.guns.carbine) player.guns.carbine = gunState("carbine");
+      showcaseHold = 30;
       ui.hud.classList.add("hidden");
       document.getElementById("btn-pause").classList.add("hidden");
       document.getElementById("touch").classList.add("hidden");
@@ -1506,21 +1655,24 @@ export function createGame(canvas, audio, getSave, persist) {
       stageLineup();
       fullLight = false;
       player.lamp = true;
-      closeup = Math.max(1.05, (VIEW_H * 0.24) / PLAYER_H);
+      closeup = Math.max(1.28, (VIEW_H * 0.30) / PLAYER_H);
       const floor = player.y;
       player.x = 2 * TILE;
-      player.lamp = false;
-      fullLight = true;
+      player.lamp = true;
+      player.aim = -0.02;
+      player.face = 1;
+      fullLight = false;
       monsters = [
-        { type: "crew", x: player.x + 110 },
-        { type: "stalker", x: player.x + 220 },
-        { type: "brute", x: player.x + 350 },
+        { type: "crew", x: player.x + 100 },
+        { type: "stalker", x: player.x + 172 },
+        { type: "brute", x: player.x + 246 },
       ].map((s, i) => ({
         type: s.type, x: s.x, y: floor, ceil: false, id: i,
         hp: 40, maxHp: 40, face: -1, walk: 0.6, state: "idle", dead: false,
-        stagger: 0, bleed: 0, attack: 0, frozen: false, eyesLit: true, seenBeam: true, hitch: 0, pool: 0, crumple: 0,
+        stagger: 0, bleed: 0, attack: 0, frozen: false, eyesLit: true, seenBeam: true, hitch: 0, pool: 0, crumple: 0, limbHurt: 0,
       }));
-      camFocusX = player.x + 230;
+      camFocusX = player.x + 168;
+      showcaseHold = 30;
       ui.hud.classList.add("hidden");
       document.getElementById("btn-pause").classList.add("hidden");
       document.getElementById("touch").classList.add("hidden");

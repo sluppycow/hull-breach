@@ -89,53 +89,84 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
   const n = hash(tx, ty);
 
   if (tile === T.WALL) {
-    rect(ctx, x, y, TILE, TILE, "#1a2228");
-    rect(ctx, x + 1, y + 1, TILE - 2, TILE - 2, "#2c3640");
-    rect(ctx, x + 2, y + 2, TILE - 4, 2, "#6a7682");
-    rect(ctx, x + 2, y + 5, TILE - 4, 1, "#3c4852");
-    rect(ctx, x + 2, y + TILE - 4, TILE - 4, 2, "#101418");
-    rect(ctx, x + 5, y + 8, 2, 2, "#8a96a2");
-    rect(ctx, x + TILE - 8, y + TILE - 9, 2, 2, "#3a444e");
-    if (tx % 2 === 0) rect(ctx, x + 8, y + 12, TILE - 16, 1, "#1c242c");
-    if (n % 5 === 0) rect(ctx, x + 8, y + 16, 10, 2, PAL.rustDark);
-    if (n % 7 === 0) rect(ctx, x + 14, y + 10, 5, 3, PAL.rustMid);
-    if (n % 9 === 0) rect(ctx, x + 18, y + 20, 2, 8, PAL.bloodDeep);
-    if (tx % 4 === 0) rect(ctx, x, y, 2, TILE, "#12161a");
-    if ((n & 3) === 0) rect(ctx, x + 11, y + 22, 1, 1, "#1a2228");
-    if ((n & 5) === 1) rect(ctx, x + 21, y + 14, 1, 1, "#3a271f");
+    rect(ctx, x, y, TILE, TILE, "#0a0d11");
+    rect(ctx, x + 1, y + 1, TILE - 2, TILE - 2, "#161c22");
+    rect(ctx, x + 2, y + 2, TILE - 4, 1, "#3a444e");
+    rect(ctx, x + 2, y + TILE - 3, TILE - 4, 1, "#050608");
+    for (let py = 3; py < TILE - 2; py++) {
+      for (let px = 2; px < TILE - 2; px++) {
+        const g = (px * 13 + py * 29 + n) & 7;
+        if (g === 0) rect(ctx, x + px, y + py, 1, 1, "#0c1014");
+        else if (g === 3) rect(ctx, x + px, y + py, 1, 1, "#1c242c");
+        else if (g === 6 && ((px + py + n) & 3) === 0) rect(ctx, x + px, y + py, 1, 1, "#2a333c");
+      }
+    }
+    rect(ctx, x + 4, y + 6, 2, 2, "#3a444e");
+    rect(ctx, x + TILE - 7, y + TILE - 8, 2, 2, "#1a2228");
+    if (tx % 2 === 0) rect(ctx, x + 6, y + 14, TILE - 12, 1, "#0c1014");
+    if (n % 3 === 0) {
+      rect(ctx, x + 7, y + 8, 1, 14, "#3a241c");
+      rect(ctx, x + 8, y + 10, 1, 10, "#5a3428");
+    }
+    if (n % 5 === 0) rect(ctx, x + 10, y + 16, 9, 2, PAL.rustDark);
+    if (n % 7 === 0) rect(ctx, x + 16, y + 11, 4, 3, "#4a3024");
+    if (n % 4 === 1) rect(ctx, x + 12, y + 20, 6, 3, "#140e0c");
+    if (n % 9 === 0) {
+      rect(ctx, x + 18, y + 18, 2, 9, PAL.bloodDeep);
+      rect(ctx, x + 19, y + 24, 1, 5, "#2a0c10");
+    }
+    if (tx % 4 === 0) rect(ctx, x, y, 1, TILE, "#040507");
+    if ((n & 3) === 0) rect(ctx, x + 11, y + 22, 1, 1, "#050608");
+    if (n % 11 === 2) {
+      rect(ctx, x + 5, y + 18, 8, 6, "#0a0c0f");
+      rect(ctx, x + 6, y + 19, 6, 1, "#2a333c");
+    }
     if (ty === 0) {
-      rect(ctx, x, y + 10, TILE, 3, "#3a444e");
-      rect(ctx, x, y + 11, TILE, 1, "#6a7682");
-      if (tx % 3 === 0) rect(ctx, x + 6, y + 18, 4, 10, "#4a5560");
+      rect(ctx, x, y + 8, TILE, 4, "#12181e");
+      rect(ctx, x, y + 9, TILE, 1, "#2c3640");
+      rect(ctx, x, y + 12, TILE, 2, "#3a241c");
+      if (tx % 3 === 0) rect(ctx, x + 5, y + 16, 3, 12, "#1c242c");
+      if (tx % 2 === 1) rect(ctx, x + 20, y + 18, 2, 10, "#2a1c16");
     }
     return;
   }
   if (tile === T.PIPE) {
-    rect(ctx, x, y, TILE, TILE, "#0c1014");
-    rect(ctx, x, y + 4, TILE, 10, PAL.rustDark);
-    rect(ctx, x, y + 6, TILE, 4, PAL.rustMid);
-    rect(ctx, x, y + 6, TILE, 1, "#6a4a38");
-    rect(ctx, x, y + 18, TILE, 8, "#1c2830");
-    rect(ctx, x, y + 20, TILE, 2, "#464f5a");
-    rect(ctx, x + ((tx * 5) % 24), y + 18, 3, 8, "#5a6570");
-    if (tx % 6 === 0) rect(ctx, x + 12, y + 26, 2, 5, "#2a221c");
+    rect(ctx, x, y, TILE, TILE, "#050608");
+    rect(ctx, x, y + 3, TILE, 11, "#2a1c16");
+    rect(ctx, x, y + 5, TILE, 5, "#4a3024");
+    rect(ctx, x, y + 6, TILE, 1, "#6a4434");
+    for (let i = 0; i < TILE; i += 2) {
+      if (((i + n) & 3) === 0) rect(ctx, x + i, y + 8, 1, 2, "#1a100c");
+    }
+    rect(ctx, x, y + 17, TILE, 9, "#0c1216");
+    rect(ctx, x, y + 19, TILE, 2, "#243038");
+    rect(ctx, x + ((tx * 5) % 24), y + 17, 3, 9, "#3a4650");
+    if (tx % 5 === 0) rect(ctx, x + 10, y + 26, 2, 5, "#2a1c16");
+    if (n % 4 === 0) rect(ctx, x + 4, y + 22, 7, 2, "#3a241c");
     return;
   }
   if (tile === T.FLOOR) {
-    rect(ctx, x, y, TILE, TILE, "#1c242c");
-    rect(ctx, x, y, TILE, 2, "#8a96a2");
-    rect(ctx, x, y + 2, TILE, 2, "#5a6670");
-    rect(ctx, x, y + 4, TILE, 1, "#8a6a30");
-    for (let i = 2; i < TILE - 2; i += 4) {
-      rect(ctx, x + i, y + 8, 2, 12, "#101418");
-      rect(ctx, x + i + 2, y + 8, 1, 12, "#3a4650");
+    rect(ctx, x, y, TILE, TILE, "#10151a");
+    rect(ctx, x, y, TILE, 1, "#5a6670");
+    rect(ctx, x, y + 1, TILE, 1, "#2a333c");
+    rect(ctx, x, y + 3, TILE, 1, "#5a4424");
+    for (let i = 1; i < TILE - 1; i += 3) {
+      const broken = ((i + n) % 11) === 0;
+      rect(ctx, x + i, y + 7, 1, broken ? 6 : 13, "#040507");
+      if (!broken) rect(ctx, x + i + 1, y + 7, 1, 13, "#1a2228");
     }
-    rect(ctx, x, y + 22, TILE, 3, "#161c22");
-    rect(ctx, x, y + 25, TILE, 3, "#3a2a22");
-    rect(ctx, x + ((tx * 5) % 20), y + 26, 8, 2, "#5a3d2e");
-    rect(ctx, x, y + TILE - 3, TILE, 3, "#101418");
-    if (n % 4 === 0) rect(ctx, x + 6, y + 14, 3, 2, PAL.rustDark);
-    if (n % 6 === 0) rect(ctx, x + 16, y + 18, 4, 1, PAL.bloodDeep);
+    for (let py = 6; py < 22; py++) {
+      for (let px = 0; px < TILE; px++) {
+        if (((px * 7 + py * 3 + n) & 7) === 0) rect(ctx, x + px, y + py, 1, 1, "#0c1014");
+      }
+    }
+    rect(ctx, x, y + 22, TILE, 3, "#0a0d10");
+    rect(ctx, x, y + 25, TILE, 3, "#1c1410");
+    rect(ctx, x + ((tx * 5) % 20), y + 26, 8, 2, "#3a241c");
+    rect(ctx, x, y + TILE - 2, TILE, 2, "#040507");
+    if (n % 4 === 0) rect(ctx, x + 6, y + 14, 4, 2, PAL.rustDark);
+    if (n % 6 === 0) rect(ctx, x + 14, y + 18, 6, 2, "#1a0c0e");
+    if (n % 5 === 2) rect(ctx, x + 3, y + 24, 10, 2, "#120e0c");
     return;
   }
   if (tile === T.WINDOW) {
@@ -164,69 +195,86 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
   }
   if (tile === T.AIR || tile === T.EXIT || tile === T.DOOR || tile === T.LOCKED) {
     if (baseOnly) {
-      const shade = 26 + (n % 6);
-      rect(ctx, x, y, TILE, TILE, `rgb(${shade + 6},${shade + 10},${shade + 14})`);
-      rect(ctx, x + 1, y + 10, TILE - 2, 1, "#2a343e");
-      rect(ctx, x + 1, y + 22, TILE - 2, 1, "#222a32");
-      if (tx % 2 === 0) rect(ctx, x, y, 1, TILE, "#161c22");
-      rect(ctx, x + 6, y + 6, 1, 1, "#5a6670");
-      rect(ctx, x + 22, y + 18, 1, 1, "#3a4650");
-      if ((n & 1) === 0) rect(ctx, x + 14, y + 16, 1, 1, "#34404a");
+      const shade = 12 + (n % 5);
+      rect(ctx, x, y, TILE, TILE, `rgb(${shade},${shade + 2},${shade + 4})`);
+      for (let py = 0; py < TILE; py++) {
+        for (let px = 0; px < TILE; px++) {
+          const g = (px * 11 + py * 17 + n * 3) & 15;
+          if (g === 0) rect(ctx, x + px, y + py, 1, 1, "#0c1014");
+          else if (g === 5) rect(ctx, x + px, y + py, 1, 1, "#080b0e");
+          else if (g === 9 && ((px + n) & 3) === 0) rect(ctx, x + px, y + py, 1, 1, "#14181c");
+        }
+      }
+      rect(ctx, x + 1, y + 10, TILE - 2, 1, "#12181e");
+      rect(ctx, x + 1, y + 22, TILE - 2, 1, "#0c1014");
+      if (tx % 2 === 0) rect(ctx, x, y, 1, TILE, "#050608");
+      rect(ctx, x + 6, y + 6, 1, 1, "#2a333c");
+      rect(ctx, x + 22, y + 18, 1, 1, "#1a2228");
+      if ((n & 1) === 0) rect(ctx, x + 14, y + 16, 1, 1, "#161c22");
+      if (n % 3 === 0) {
+        rect(ctx, x + 9, y + 4, 1, 16, "#3a241c");
+        rect(ctx, x + 10, y + 8, 1, 10, "#2a1814");
+      }
       if (n % 6 === 0) rect(ctx, x + 10, y + 20, 8, 2, PAL.rustDark);
       if (n % 11 === 0) {
         rect(ctx, x + 12, y + 8, 2, 10, PAL.blood);
         rect(ctx, x + 14, y + 16, 1, 6, PAL.bloodDeep);
+        rect(ctx, x + 11, y + 18, 4, 2, "#1a0c0e");
       }
       if (n % 8 === 0) {
-        rect(ctx, x + 4, y + 12, 10, 14, "#1a2228");
-        rect(ctx, x + 6, y + 14, 6, 2, "#4a5660");
-        rect(ctx, x + 7, y + 18, 2, 6, "#2a343c");
+        rect(ctx, x + 4, y + 12, 10, 14, "#0c1014");
+        rect(ctx, x + 6, y + 14, 6, 2, "#2a333c");
+        rect(ctx, x + 7, y + 18, 2, 6, "#161c22");
+        rect(ctx, x + 5, y + 22, 3, 2, "#3a241c");
       }
       if (tx % 5 === 1) {
-        rect(ctx, x + 2, y + 4, 3, TILE - 8, "#243038");
-        rect(ctx, x + 3, y + 4, 1, TILE - 8, "#4a5660");
+        rect(ctx, x + 2, y + 4, 3, TILE - 8, "#10161c");
+        rect(ctx, x + 3, y + 4, 1, TILE - 8, "#243038");
+        if (n % 2 === 0) rect(ctx, x + 2, y + 16, 3, 2, "#3a241c");
       }
       if (n % 9 === 2) {
-        rect(ctx, x + 6, y + 8, 14, 10, "#141a20");
-        rect(ctx, x + 7, y + 9, 12, 1, "#3a4650");
-        rect(ctx, x + 16, y + 12, 3, 5, "#0b0d10");
-        rect(ctx, x + 8, y + 16, 6, 1, PAL.rustMid);
+        rect(ctx, x + 6, y + 8, 14, 10, "#080b0e");
+        rect(ctx, x + 7, y + 9, 12, 1, "#243038");
+        rect(ctx, x + 16, y + 12, 3, 5, "#040507");
+        rect(ctx, x + 8, y + 16, 6, 1, "#4a3024");
       }
       if (n % 13 === 4) {
-        rect(ctx, x + 4, y + 18, 16, 8, "#2a1c16");
-        rect(ctx, x + 5, y + 19, 14, 2, "#5a3d2e");
-        rect(ctx, x + 6, y + 22, 12, 1, "#3a271f");
+        rect(ctx, x + 4, y + 18, 16, 8, "#140e0c");
+        rect(ctx, x + 5, y + 19, 14, 2, "#3a241c");
+        rect(ctx, x + 6, y + 22, 12, 1, "#241814");
       }
       if (n % 15 === 6 && ty < map.h - 1 && tileAt(map, tx, ty + 1) === T.FLOOR) {
-        rect(ctx, x + 3, y + 20, 18, 7, "#241810");
-        rect(ctx, x + 4, y + 21, 16, 2, "#4a3428");
-        rect(ctx, x + 14, y + 18, 6, 4, "#3a271f");
+        rect(ctx, x + 3, y + 20, 18, 7, "#120e0c");
+        rect(ctx, x + 4, y + 21, 16, 2, "#2a1c16");
+        rect(ctx, x + 14, y + 18, 6, 4, "#1c1410");
       }
       if (ty > 0 && tileAt(map, tx, ty - 1) !== T.WALL && n % 10 === 1) {
-        rect(ctx, x + 8, y + 6, 12, 8, "#1a1410");
-        rect(ctx, x + 9, y + 7, 10, 2, "#8a6a30");
-        rect(ctx, x + 9, y + 10, 10, 2, "#1a1410");
-        rect(ctx, x + 11, y + 8, 2, 2, "#c9a05a");
+        rect(ctx, x + 8, y + 6, 12, 8, "#100c0a");
+        rect(ctx, x + 9, y + 7, 10, 2, "#6a5028");
+        rect(ctx, x + 9, y + 10, 10, 2, "#100c0a");
+        rect(ctx, x + 11, y + 8, 2, 2, "#8a7040");
       }
       if (ty > 0 && tileAt(map, tx, ty - 1) === T.WALL) {
-        rect(ctx, x, y, TILE, 12, "#1c1814");
-        rect(ctx, x, y + 1, TILE, 3, "#4a5560");
-        rect(ctx, x, y + 4, TILE, 3, PAL.rustDark);
-        rect(ctx, x, y + 4, TILE, 1, PAL.rustMid);
-        rect(ctx, x + ((tx * 3) % 20), y + 3, 4, 4, "#7a8690");
+        rect(ctx, x, y, TILE, 12, "#0c0a09");
+        rect(ctx, x, y + 1, TILE, 2, "#1c242c");
+        rect(ctx, x, y + 4, TILE, 3, "#2a1c16");
+        rect(ctx, x, y + 4, TILE, 1, "#4a3024");
+        rect(ctx, x + ((tx * 3) % 20), y + 3, 4, 4, "#3a444e");
         if (tx % 3 === 0) {
-          rect(ctx, x + 8, y + 8, 16, 6, "#242c34");
-          rect(ctx, x + 10, y + 10, 12, 2, "#101418");
+          rect(ctx, x + 8, y + 8, 16, 6, "#10161c");
+          rect(ctx, x + 10, y + 10, 12, 2, "#050608");
         }
         if (tx % 4 === 1) {
-          rect(ctx, x + 18, y + 8, 2, 14, "#3a2a22");
-          rect(ctx, x + 17, y + 20, 4, 2, PAL.rustMid);
+          rect(ctx, x + 18, y + 8, 2, 14, "#2a1c16");
+          rect(ctx, x + 17, y + 20, 4, 2, "#4a3024");
         }
+        if (tx % 2 === 0) rect(ctx, x + 4, y + 7, 1, 8, "#3a241c");
       }
       if (ty < map.h - 1 && tileAt(map, tx, ty + 1) === T.FLOOR) {
-        rect(ctx, x, y + TILE - 8, TILE, 8, "#161c22");
-        rect(ctx, x + 2, y + TILE - 6, TILE - 4, 2, "#3a2a22");
-        rect(ctx, x + ((tx * 7) % 18), y + TILE - 4, 10, 2, "#4a5660");
+        rect(ctx, x, y + TILE - 8, TILE, 8, "#080b0e");
+        rect(ctx, x + 2, y + TILE - 6, TILE - 4, 2, "#1c1410");
+        rect(ctx, x + ((tx * 7) % 18), y + TILE - 4, 10, 2, "#243038");
+        if (n % 4 === 0) rect(ctx, x + 6, y + TILE - 5, 8, 2, "#2a0c10");
       }
       if (tile === T.EXIT) {
         rect(ctx, x + 4, y + 8, TILE - 8, 20, "#1a1410");
@@ -289,13 +337,15 @@ function buildTitle(w, h) {
       const panel = 18;
       const panelX = x % panel;
       const panelY = y % panel;
-      let col = shade(y < h * 0.22 ? [28, 34, 40] : [22, 27, 33], x, y, y < 24 ? -4 : 0);
-      if (panelX === 0 || panelY === 0) col = [12, 14, 18];
-      if (panelX === 1 || panelY === 1) col = [52, 60, 70];
-      if (panelX === 3 && panelY === 3) col = [78, 86, 96];
-      if (hash2(x, y) > 0.982) col = [58, 39, 31];
-      if (hash2(x + 3, y) > 0.993) col = [42, 28, 24];
-      if (y > floorY) col = shade([20, 24, 30], x, y, 0);
+      let col = shade(y < h * 0.22 ? [10, 12, 16] : [7, 9, 12], x, y, y < 24 ? -2 : 0);
+      if (panelX === 0 || panelY === 0) col = [4, 5, 7];
+      if (panelX === 1 || panelY === 1) col = [22, 26, 32];
+      if (panelX === 3 && panelY === 3) col = [34, 40, 48];
+      if (((x * 3 + y * 5) & 7) === 0) col = [col[0] + 3, col[1] + 3, col[2] + 4];
+      if (hash2(x, y) > 0.97) col = [42, 28, 22];
+      if (hash2(x + 3, y) > 0.988) col = [28, 16, 14];
+      if (hash2(x, y + 7) > 0.993) col = [48, 18, 20];
+      if (y > floorY) col = shade([8, 10, 13], x, y, 0);
       put(data, w, h, x, y, col);
     }
   }
@@ -304,26 +354,28 @@ function buildTitle(w, h) {
   for (let i = 0; i < 4; i++) {
     const px = bankX + i * 7;
     for (let y = 18; y < floorY; y++) {
-      put(data, w, h, px, y, [42, 48, 56]);
-      put(data, w, h, px + 1, y, [74, 82, 92]);
-      put(data, w, h, px + 2, y, [28, 34, 40]);
+      put(data, w, h, px, y, [18, 22, 28]);
+      put(data, w, h, px + 1, y, [36, 42, 50]);
+      put(data, w, h, px + 2, y, [12, 16, 20]);
       if (y % 28 === 6) {
-        for (let k = -1; k < 5; k++) put(data, w, h, px + k, y, [88, 96, 106]);
+        for (let k = -1; k < 5; k++) put(data, w, h, px + k, y, [48, 54, 62]);
       }
-      if (hash2(px, y) > 0.96) put(data, w, h, px + 1, y, [90, 61, 46]);
+      if (hash2(px, y) > 0.94) put(data, w, h, px + 1, y, [74, 46, 34]);
+      if (hash2(px + 2, y) > 0.985) put(data, w, h, px, y, [42, 16, 18]);
     }
   }
   // floor grating
   for (let y = floorY; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      let col = [26, 30, 36];
-      if (y === floorY) col = [92, 100, 110];
-      if (y === floorY + 1) col = [54, 60, 68];
-      if (y === floorY + 3) col = [112, 84, 38];
+      let col = [10, 12, 16];
+      if (y === floorY) col = [42, 48, 56];
+      if (y === floorY + 1) col = [24, 28, 34];
+      if (y === floorY + 3) col = [72, 54, 28];
       const slot = x % 6;
-      if (y > floorY + 6 && slot < 2) col = [10, 12, 16];
-      if (y > floorY + 6 && slot === 2) col = [44, 50, 58];
-      if (hash2(x, y) > 0.984) col = [74, 46, 34];
+      if (y > floorY + 6 && slot < 2) col = [4, 5, 7];
+      if (y > floorY + 6 && slot === 2) col = [22, 26, 32];
+      if (((x + y) & 3) === 0) col = [col[0] + 2, col[1] + 2, col[2] + 3];
+      if (hash2(x, y) > 0.97) col = [58, 36, 26];
       if (x > w * 0.58 && y > floorY + 8 && hash2(x, y + 3) > 0.972) col = [76, 16, 20];
       put(data, w, h, x, y, col);
     }
@@ -331,13 +383,14 @@ function buildTitle(w, h) {
   // overhead pipes
   for (let x = 0; x < w; x++) {
     for (let t = 0; t < 10; t++) {
-      let col = t < 2 ? [96, 62, 44] : t < 5 ? [58, 64, 72] : [32, 38, 46];
-      if (t === 1 || t === 3) col = [128, 86, 58];
+      let col = t < 2 ? [58, 36, 26] : t < 5 ? [28, 32, 38] : [14, 18, 22];
+      if (t === 1 || t === 3) col = [78, 50, 36];
+      if (hash2(x, t) > 0.92) col = [42, 24, 18];
       put(data, w, h, x, 8 + t, col);
     }
-    put(data, w, h, x, 18, [78, 86, 96]);
+    put(data, w, h, x, 18, [36, 42, 50]);
     if (x % 28 === 0) {
-      for (let t = 0; t < 10; t++) put(data, w, h, x, 8 + t, [108, 116, 126]);
+      for (let t = 0; t < 10; t++) put(data, w, h, x, 8 + t, [52, 58, 66]);
     }
   }
 
@@ -350,26 +403,29 @@ function buildTitle(w, h) {
       const inDoor = x >= left && x < right && y >= top && y < bot;
       if (inDoor) continue;
       const rim = Math.min(x - (left - 14), y - (top - 12), (right + 7) - x, (bot + 7) - y);
-      let col = shade([46, 52, 60], x, y, rim < 2 ? 18 : rim < 6 ? 4 : -6);
-      if (rim === 0) col = [112, 120, 130];
-      if (rim === 1) col = [70, 78, 88];
-      if (x === left - 1 || x === right || y === top - 1 || y === bot) col = [10, 12, 16];
-      if (hash2(x + 4, y) > 0.97) col = [90, 61, 46];
+      let col = shade([22, 26, 32], x, y, rim < 2 ? 10 : rim < 6 ? 2 : -4);
+      if (rim === 0) col = [62, 68, 76];
+      if (rim === 1) col = [36, 42, 50];
+      if (x === left - 1 || x === right || y === top - 1 || y === bot) col = [4, 5, 7];
+      if (hash2(x + 4, y) > 0.95) col = [64, 40, 30];
+      if (((x + y * 3) & 7) === 0) col = [col[0] + 2, col[1] + 2, col[2] + 2];
       put(data, w, h, x, y, col);
     }
   }
   for (let y = top; y < bot; y++) {
     for (let x = left; x < right; x++) {
       const inset = Math.min(x - left, right - 1 - x, y - top, bot - 1 - y);
-      let col = shade(inset < 5 ? [40, 44, 50] : [36, 30, 28], x, y, inset < 5 ? 8 : 2);
-      if (inset === 0) col = [12, 14, 18];
-      if (inset === 4) col = [78, 70, 64];
+      let col = shade(inset < 5 ? [18, 20, 24] : [16, 13, 12], x, y, inset < 5 ? 4 : 1);
+      if (inset === 0) col = [6, 7, 9];
+      if (inset === 4) col = [42, 36, 32];
       const seamY = (y - top - 6) % 16;
       const seamX = (x - left - 8) % 22;
-      if (inset >= 5 && seamY === 0) col = [16, 14, 14];
-      if (inset >= 5 && seamY === 1) col = [82, 70, 62];
-      if (inset >= 5 && seamX === 0) col = [22, 18, 18];
-      if (inset >= 5 && hash2(x + 9, y) > 0.986) col = [90, 61, 46];
+      if (inset >= 5 && seamY === 0) col = [8, 7, 7];
+      if (inset >= 5 && seamY === 1) col = [48, 38, 32];
+      if (inset >= 5 && seamX === 0) col = [12, 10, 10];
+      if (inset >= 5 && ((x * 5 + y) & 7) === 0) col = [col[0] + 3, col[1] + 2, col[2] + 2];
+      if (inset >= 5 && hash2(x + 9, y) > 0.97) col = [58, 36, 28];
+      if (inset >= 5 && hash2(x, y + 4) > 0.992) col = [42, 14, 16];
       put(data, w, h, x, y, col);
     }
   }
@@ -494,7 +550,14 @@ export function drawTitleScene(ctx, time, w, h) {
     ctx.fillRect(px, py, 2, 2);
   }
 
-  ctx.fillStyle = "rgba(8, 10, 13, 0.22)";
-  ctx.fillRect(0, 0, w, 10);
-  ctx.fillRect(0, h - 8, w, 8);
+  ctx.fillStyle = "rgba(4, 5, 7, 0.42)";
+  ctx.fillRect(0, 0, w, 14);
+  ctx.fillRect(0, h - 10, w, 10);
+  ctx.fillRect(0, 0, 18, h);
+  for (let i = 0; i < 80; i++) {
+    const gx = (i * 53 + Math.floor(time * 3)) % w;
+    const gy = (i * 29 + 11) % h;
+    ctx.fillStyle = i % 3 === 0 ? "rgba(4, 5, 7, 0.55)" : "rgba(18, 16, 14, 0.28)";
+    ctx.fillRect(gx, gy, 1, 1);
+  }
 }
