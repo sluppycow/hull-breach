@@ -350,7 +350,8 @@ export function createGame(canvas, audio, getSave, persist) {
     decals.push({ kind: "floor", x: player.x + 104, y: floor - 2, w: 32, h: 4, a: 0.75 });
     casings.push({ x: player.x + 20, y: floor - 4, vx: 0, vy: 0, kind: "brass", life: 20, grounded: true });
     casings.push({ x: player.x + 32, y: floor - 4, vx: 0, vy: 0, kind: "brass", life: 20, grounded: true });
-    showcaseHold = 4;
+    monsters = monsters.filter((m) => m === husk || m === stalk);
+    showcaseHold = 20;
     ui.toast.classList.add("hidden");
     toastT = 0;
     syncHud();
@@ -575,6 +576,7 @@ export function createGame(canvas, audio, getSave, persist) {
   }
 
   function hurtPlayer(dmg) {
+    if (showcaseHold > 0) return;
     if (player.hurt > 0.4) return;
     player.hp -= dmg;
     player.hurt = 0.55;
@@ -1167,7 +1169,7 @@ export function createGame(canvas, audio, getSave, persist) {
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.globalCompositeOperation = "source-over";
     lctx.clearRect(0, 0, VIEW_W, VIEW_H);
-    lctx.fillStyle = fullLight ? "rgba(6, 8, 11, 0.12)" : "rgba(6, 8, 11, 0.78)";
+    lctx.fillStyle = fullLight ? "rgba(6, 8, 11, 0.12)" : "rgba(6, 8, 11, 0.48)";
     lctx.fillRect(0, 0, VIEW_W, VIEW_H);
     lctx.globalCompositeOperation = "destination-out";
 
@@ -1175,12 +1177,12 @@ export function createGame(canvas, audio, getSave, persist) {
     const sx = (wx) => (wx - cam.x) * z;
     const sy = (wy) => (wy - cam.y) * z;
     const c = chest();
-    punchLight(sx(player.x), sy(player.y - 28), 42 * z, 0.78);
+    punchLight(sx(player.x), sy(player.y - 28), 78 * z, 0.62);
 
     for (const L of map.lights) {
       const flick = lightFlicker > 0 ? (Math.random() > 0.45 ? 0.15 : 1) : 0.7 + 0.3 * Math.abs(Math.sin(time * 1.4 + L.phase));
       const strobe = 0.35 + 0.65 * Math.abs(Math.sin(time * Math.PI * 2 * 0.35 + L.phase));
-      punchLight(sx(L.x), sy(L.y), 46 * z, 0.55 * flick * strobe);
+      punchLight(sx(L.x), sy(L.y), 92 * z, 0.62 * flick * strobe);
     }
     for (const n of map.notes) punchLight(sx(n.x), sy(n.y), 16 * z, 0.28);
     for (const seal of map.seals) punchLight(sx(seal.tx * TILE + 16), sy(player.y - 22), 14 * z, 0.2);
@@ -1478,7 +1480,8 @@ export function createGame(canvas, audio, getSave, persist) {
     },
     stageCloseupMonsters() {
       stageLineup();
-      fullLight = true;
+      fullLight = false;
+      player.lamp = true;
       closeup = Math.max(1.15, (VIEW_H * 0.28) / PLAYER_H);
       const floor = player.y;
       player.x = 4 * TILE;

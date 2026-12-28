@@ -89,20 +89,25 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
   const n = hash(tx, ty);
 
   if (tile === T.WALL) {
-    rect(ctx, x, y, TILE, TILE, "#101418");
-    rect(ctx, x + 1, y + 1, TILE - 2, TILE - 2, "#1e252c");
-    rect(ctx, x + 2, y + 2, TILE - 4, 2, "#4a5560");
-    rect(ctx, x + 2, y + 5, TILE - 4, 1, "#2a323a");
-    rect(ctx, x + 2, y + TILE - 4, TILE - 4, 2, "#0b0d10");
-    rect(ctx, x + 5, y + 8, 2, 2, "#6a7580");
-    rect(ctx, x + TILE - 8, y + TILE - 9, 2, 2, "#2a3038");
-    if (tx % 2 === 0) rect(ctx, x + 8, y + 12, TILE - 16, 1, "#161c22");
+    rect(ctx, x, y, TILE, TILE, "#1a2228");
+    rect(ctx, x + 1, y + 1, TILE - 2, TILE - 2, "#2c3640");
+    rect(ctx, x + 2, y + 2, TILE - 4, 2, "#6a7682");
+    rect(ctx, x + 2, y + 5, TILE - 4, 1, "#3c4852");
+    rect(ctx, x + 2, y + TILE - 4, TILE - 4, 2, "#101418");
+    rect(ctx, x + 5, y + 8, 2, 2, "#8a96a2");
+    rect(ctx, x + TILE - 8, y + TILE - 9, 2, 2, "#3a444e");
+    if (tx % 2 === 0) rect(ctx, x + 8, y + 12, TILE - 16, 1, "#1c242c");
     if (n % 5 === 0) rect(ctx, x + 8, y + 16, 10, 2, PAL.rustDark);
     if (n % 7 === 0) rect(ctx, x + 14, y + 10, 5, 3, PAL.rustMid);
     if (n % 9 === 0) rect(ctx, x + 18, y + 20, 2, 8, PAL.bloodDeep);
-    if (tx % 4 === 0) rect(ctx, x, y, 2, TILE, "#0b0d10");
-    if ((n & 3) === 0) rect(ctx, x + 11, y + 22, 1, 1, "#141a20");
+    if (tx % 4 === 0) rect(ctx, x, y, 2, TILE, "#12161a");
+    if ((n & 3) === 0) rect(ctx, x + 11, y + 22, 1, 1, "#1a2228");
     if ((n & 5) === 1) rect(ctx, x + 21, y + 14, 1, 1, "#3a271f");
+    if (ty === 0) {
+      rect(ctx, x, y + 10, TILE, 3, "#3a444e");
+      rect(ctx, x, y + 11, TILE, 1, "#6a7682");
+      if (tx % 3 === 0) rect(ctx, x + 6, y + 18, 4, 10, "#4a5560");
+    }
     return;
   }
   if (tile === T.PIPE) {
@@ -117,18 +122,18 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
     return;
   }
   if (tile === T.FLOOR) {
-    rect(ctx, x, y, TILE, TILE, "#161c22");
-    rect(ctx, x, y, TILE, 2, "#6a7580");
-    rect(ctx, x, y + 2, TILE, 2, "#464f5a");
+    rect(ctx, x, y, TILE, TILE, "#1c242c");
+    rect(ctx, x, y, TILE, 2, "#8a96a2");
+    rect(ctx, x, y + 2, TILE, 2, "#5a6670");
     rect(ctx, x, y + 4, TILE, 1, "#8a6a30");
     for (let i = 2; i < TILE - 2; i += 4) {
-      rect(ctx, x + i, y + 8, 2, 12, "#0c1014");
-      rect(ctx, x + i + 2, y + 8, 1, 12, "#2a333c");
+      rect(ctx, x + i, y + 8, 2, 12, "#101418");
+      rect(ctx, x + i + 2, y + 8, 1, 12, "#3a4650");
     }
-    rect(ctx, x, y + 22, TILE, 3, "#12161a");
-    rect(ctx, x, y + 25, TILE, 3, "#2a221c");
-    rect(ctx, x + ((tx * 5) % 20), y + 26, 8, 2, "#3a271f");
-    rect(ctx, x, y + TILE - 3, TILE, 3, "#0b0d10");
+    rect(ctx, x, y + 22, TILE, 3, "#161c22");
+    rect(ctx, x, y + 25, TILE, 3, "#3a2a22");
+    rect(ctx, x + ((tx * 5) % 20), y + 26, 8, 2, "#5a3d2e");
+    rect(ctx, x, y + TILE - 3, TILE, 3, "#101418");
     if (n % 4 === 0) rect(ctx, x + 6, y + 14, 3, 2, PAL.rustDark);
     if (n % 6 === 0) rect(ctx, x + 16, y + 18, 4, 1, PAL.bloodDeep);
     return;
@@ -159,39 +164,47 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
   }
   if (tile === T.AIR || tile === T.EXIT || tile === T.DOOR || tile === T.LOCKED) {
     if (baseOnly) {
-      const shade = 14 + (n % 5);
-      rect(ctx, x, y, TILE, TILE, `rgb(${shade + 4},${shade + 8},${shade + 12})`);
-      rect(ctx, x + 1, y + 10, TILE - 2, 1, "#1a2228");
-      rect(ctx, x + 1, y + 22, TILE - 2, 1, "#141a20");
-      if (tx % 2 === 0) rect(ctx, x, y, 1, TILE, "#0e1216");
-      rect(ctx, x + 6, y + 6, 1, 1, "#3a444e");
-      rect(ctx, x + 22, y + 18, 1, 1, "#2a333c");
-      if ((n & 1) === 0) rect(ctx, x + 14, y + 16, 1, 1, "#243038");
+      const shade = 26 + (n % 6);
+      rect(ctx, x, y, TILE, TILE, `rgb(${shade + 6},${shade + 10},${shade + 14})`);
+      rect(ctx, x + 1, y + 10, TILE - 2, 1, "#2a343e");
+      rect(ctx, x + 1, y + 22, TILE - 2, 1, "#222a32");
+      if (tx % 2 === 0) rect(ctx, x, y, 1, TILE, "#161c22");
+      rect(ctx, x + 6, y + 6, 1, 1, "#5a6670");
+      rect(ctx, x + 22, y + 18, 1, 1, "#3a4650");
+      if ((n & 1) === 0) rect(ctx, x + 14, y + 16, 1, 1, "#34404a");
       if (n % 6 === 0) rect(ctx, x + 10, y + 20, 8, 2, PAL.rustDark);
       if (n % 11 === 0) {
         rect(ctx, x + 12, y + 8, 2, 10, PAL.blood);
         rect(ctx, x + 14, y + 16, 1, 6, PAL.bloodDeep);
       }
-      // distant machinery silhouettes
       if (n % 8 === 0) {
-        rect(ctx, x + 4, y + 12, 10, 14, "#12181e");
-        rect(ctx, x + 6, y + 14, 6, 2, "#2a333c");
-        rect(ctx, x + 7, y + 18, 2, 6, "#1c242c");
+        rect(ctx, x + 4, y + 12, 10, 14, "#1a2228");
+        rect(ctx, x + 6, y + 14, 6, 2, "#4a5660");
+        rect(ctx, x + 7, y + 18, 2, 6, "#2a343c");
+      }
+      if (tx % 5 === 1) {
+        rect(ctx, x + 2, y + 4, 3, TILE - 8, "#243038");
+        rect(ctx, x + 3, y + 4, 1, TILE - 8, "#4a5660");
       }
       if (ty > 0 && tileAt(map, tx, ty - 1) === T.WALL) {
-        rect(ctx, x, y, TILE, 10, "#14110e");
-        rect(ctx, x, y + 1, TILE, 3, "#2a3038");
+        rect(ctx, x, y, TILE, 12, "#1c1814");
+        rect(ctx, x, y + 1, TILE, 3, "#4a5560");
         rect(ctx, x, y + 4, TILE, 3, PAL.rustDark);
         rect(ctx, x, y + 4, TILE, 1, PAL.rustMid);
-        rect(ctx, x + ((tx * 3) % 20), y + 3, 4, 4, "#5a6570");
+        rect(ctx, x + ((tx * 3) % 20), y + 3, 4, 4, "#7a8690");
         if (tx % 3 === 0) {
-          rect(ctx, x + 8, y + 8, 16, 6, "#1a2026");
-          rect(ctx, x + 10, y + 10, 12, 2, "#0b0d10");
+          rect(ctx, x + 8, y + 8, 16, 6, "#242c34");
+          rect(ctx, x + 10, y + 10, 12, 2, "#101418");
+        }
+        if (tx % 4 === 1) {
+          rect(ctx, x + 18, y + 8, 2, 14, "#3a2a22");
+          rect(ctx, x + 17, y + 20, 4, 2, PAL.rustMid);
         }
       }
       if (ty < map.h - 1 && tileAt(map, tx, ty + 1) === T.FLOOR) {
-        rect(ctx, x, y + TILE - 6, TILE, 6, "#101418");
-        rect(ctx, x + 2, y + TILE - 5, TILE - 4, 2, "#2a221c");
+        rect(ctx, x, y + TILE - 8, TILE, 8, "#161c22");
+        rect(ctx, x + 2, y + TILE - 6, TILE - 4, 2, "#3a2a22");
+        rect(ctx, x + ((tx * 7) % 18), y + TILE - 4, 10, 2, "#4a5660");
       }
       if (tile === T.EXIT) {
         rect(ctx, x + 4, y + 8, TILE - 8, 20, "#1a1410");
