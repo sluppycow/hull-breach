@@ -106,9 +106,9 @@ function visibility(ox, oy, aim, half, range, segs) {
 function monsterHeight(m) {
   if (m.type === "brute") return 118;
   if (m.type === "stalker") return m.ceil ? 32 : 46;
-  if (m.type === "hound") return 36;
-  if (m.type === "leech") return 28;
-  if (m.type === "splitjaw") return 58;
+  if (m.type === "hound") return 58;
+  if (m.type === "leech") return 48;
+  if (m.type === "splitjaw") return 64;
   if (m.type === "fused") return m.awake ? 62 : 28;
   return 68;
 }
@@ -274,7 +274,9 @@ export function createGame(canvas, audio, getSave, persist) {
         list.push({ x1: box.x1, y1: box.y0, x2: box.x1, y2: box.y1 });
       };
       add(segs);
-      add(lightSegs);
+      // Low loot sits on the deck and should not carve a rectangular notch out of the beam.
+      const loot = p.kind === "crate" || p.kind === "medcrate" || p.kind === "ammocase" || p.kind === "supply";
+      if (!loot) add(lightSegs);
     }
   }
 
@@ -688,27 +690,27 @@ export function createGame(canvas, audio, getSave, persist) {
     }
     if (m.type === "hound") {
       return [
-        { part: "head", x: m.x + face * 24, y: m.y - 30, r: 9 },
-        { part: "torso", x: m.x, y: m.y - 24, r: 14 },
-        { part: "limb", x: m.x - face * 14, y: m.y - 10, r: 7 },
-        { part: "limb", x: m.x + face * 12, y: m.y - 10, r: 7 },
+        { part: "head", x: m.x + face * 36, y: m.y - 44, r: 11 },
+        { part: "torso", x: m.x + face * 2, y: m.y - 32, r: 16 },
+        { part: "limb", x: m.x - face * 14, y: m.y - 12, r: 9 },
+        { part: "limb", x: m.x + face * 14, y: m.y - 12, r: 9 },
       ];
     }
     if (m.type === "leech") {
-      const cy = m.latched ? player.y - 28 : (m.ceil ? m.y + 10 : m.y - 22);
+      const cy = m.latched ? player.y - 28 : (m.ceil ? m.y + 10 : m.y - 28);
       return [
-        { part: "head", x: m.x, y: cy - 4, r: 8 },
-        { part: "torso", x: m.x, y: cy, r: 12 },
-        { part: "limb", x: m.x - 8, y: cy + 6, r: 6 },
-        { part: "limb", x: m.x + 8, y: cy + 6, r: 6 },
+        { part: "head", x: m.x, y: cy - 4, r: 9 },
+        { part: "torso", x: m.x, y: cy, r: 14 },
+        { part: "limb", x: m.x - 10, y: cy + 8, r: 7 },
+        { part: "limb", x: m.x + 10, y: cy + 8, r: 7 },
       ];
     }
     if (m.type === "splitjaw") {
       return [
-        { part: "head", x: m.x + face * 8, y: m.y - 52, r: 10 },
-        { part: "torso", x: m.x, y: m.y - 34, r: 13 },
-        { part: "limb", x: m.x - face * 12, y: m.y - 16, r: 8 },
-        { part: "limb", x: m.x + face * 12, y: m.y - 14, r: 8 },
+        { part: "head", x: m.x + face * 14, y: m.y - 54, r: 11 },
+        { part: "torso", x: m.x, y: m.y - 34, r: 14 },
+        { part: "limb", x: m.x - face * 12, y: m.y - 16, r: 9 },
+        { part: "limb", x: m.x + face * 12, y: m.y - 14, r: 9 },
       ];
     }
     if (m.type === "fused") {
@@ -720,11 +722,11 @@ export function createGame(canvas, audio, getSave, persist) {
         ];
       }
       return [
-        { part: "head", x: m.x + face * 10, y: m.y - 48, r: 9 },
-        { part: "torso", x: m.x, y: m.y - 32, r: 12 },
-        { part: "limb", x: m.x - face * 16, y: m.y - 22, r: 7 },
-        { part: "limb", x: m.x + face * 20, y: m.y - 28, r: 7 },
-        { part: "limb", x: m.x + face * 8, y: m.y - 12, r: 7 },
+        { part: "head", x: m.x + face * 14, y: m.y - 52, r: 10 },
+        { part: "torso", x: m.x, y: m.y - 34, r: 13 },
+        { part: "limb", x: m.x - face * 16, y: m.y - 22, r: 8 },
+        { part: "limb", x: m.x + face * 20, y: m.y - 28, r: 8 },
+        { part: "limb", x: m.x + face * 8, y: m.y - 12, r: 8 },
       ];
     }
     return [
@@ -1900,7 +1902,7 @@ export function createGame(canvas, audio, getSave, persist) {
       tintImg.data[i] = tint[0];
       tintImg.data[i + 1] = tint[1];
       tintImg.data[i + 2] = tint[2];
-      tintImg.data[i + 3] = (inten * 150) | 0;
+      tintImg.data[i + 3] = (inten * 34) | 0;
     };
     const sinOuter = Math.sin(half + 0.02);
     const sinEdge = Math.sin(Math.max(0.05, half - 0.045));
@@ -1991,8 +1993,8 @@ export function createGame(canvas, audio, getSave, persist) {
             }
             // Soften the hard floor-step clip with a dithered falloff under the lip.
             const lip = Math.min(VIEW_H - 1, py1 + 1);
-            for (let y = lip; y <= Math.min(VIEW_H - 1, lip + 10); y++) {
-              const fade = above * (0.28 - (y - lip) * 0.024);
+            for (let y = lip; y <= Math.min(VIEW_H - 1, lip + 16); y++) {
+              const fade = above * (0.34 - (y - lip) * 0.02);
               if (fade > 0.015) stamp(x, y, fade);
             }
           }
@@ -2461,7 +2463,7 @@ export function createGame(canvas, audio, getSave, persist) {
       monsters = [];
       player.x = 7 * TILE;
       player.y = floorYAt(player.x, player.y);
-      player.aim = 0.08;
+      player.aim = 0.34;
       player.gun = "carbine";
       if (!player.guns.carbine) player.guns.carbine = gunState("carbine");
       showcaseHold = 30;
