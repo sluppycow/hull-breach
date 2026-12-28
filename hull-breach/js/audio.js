@@ -126,6 +126,13 @@ export function createAudio() {
       }
     },
     dry() { tone(180, 0.04, "square", 0.04); },
+    casing() { tone(880 + Math.random() * 200, 0.05, "triangle", 0.025, 420); },
+    stalk(kind, dist) {
+      const near = Math.max(0.02, 0.08 - dist * 0.0005);
+      if (kind === "stalker") tone(360, 0.16, "sawtooth", near, 140);
+      else if (kind === "brute") tone(48, 0.22, "sawtooth", near + 0.02, 32);
+      else tone(120, 0.18, "sawtooth", near, 60);
+    },
     reload(stage) {
       if (stage === 0) burst(0.05, 0.08, 1200, 1.4);
       else if (stage === 1) tone(240, 0.06, "square", 0.04, 160);

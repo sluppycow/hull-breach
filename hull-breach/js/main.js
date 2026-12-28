@@ -34,6 +34,9 @@ function show(id) {
   ["screen-title", "screen-decks", "screen-armory", "screen-pause", "screen-dead", "screen-clear"].forEach((s) => {
     document.getElementById(s).classList.toggle("hidden", s !== id);
   });
+  const playing = game.getMode() === "play" && id !== "screen-armory" && id !== "screen-decks" && id !== "screen-title";
+  document.getElementById("hud").classList.toggle("hidden", !playing);
+  document.getElementById("btn-pause").classList.toggle("hidden", !playing);
 }
 
 function renderDecks() {
@@ -73,7 +76,7 @@ function renderArmory() {
       const row = document.createElement("div");
       row.className = "item";
       const c = document.createElement("canvas");
-      c.width = 72; c.height = 40;
+      c.width = 96; c.height = 56;
       drawGunIcon(c, gun.id);
       const info = document.createElement("div");
       info.innerHTML = `<h3>${gun.name}</h3><p>MAG ${gun.mag} · DMG ${gun.damage}${gun.pellets > 1 ? "x" + gun.pellets : ""} · RELOAD ${gun.reload.toFixed(2)}s</p><div class="meta">${owned ? (save.equipped === gun.id ? "EQUIPPED" : "OWNED") : gun.cost + " SCRAP"}</div>`;
@@ -146,13 +149,13 @@ function renderArmory() {
         const row = document.createElement("div");
         row.className = "item";
         const c = document.createElement("canvas");
-        c.width = 72; c.height = 40;
+        c.width = 96; c.height = 56;
         if (group.key === "suit") drawSuitIcon(c, item.id, save.visor);
         else if (group.key === "visor") drawSuitIcon(c, save.suit, item.id);
         else {
           const g = c.getContext("2d");
           g.fillStyle = "#0c0e11";
-          g.fillRect(0, 0, 72, 40);
+          g.fillRect(0, 0, c.width, c.height);
           const col = item.id === "amber" ? "#e0b050" : item.id === "red" ? "#d05040" : item.id === "green" ? "#70d070" : "#e8e2d2";
           g.fillStyle = col;
           g.beginPath();
@@ -284,6 +287,7 @@ window.__HULL = {
   setSave: (next) => { save = next; persist(); },
   startDeck: (id) => game.startDeck(id),
   stageShowcase: () => game.stageShowcase(),
+  stageMedbay: () => game.stageMedbay(),
   openArmory: () => { renderArmory(); show("screen-armory"); },
   openDecks: () => { renderDecks(); show("screen-decks"); },
   menu: () => { game.showMenu(); show("screen-title"); },

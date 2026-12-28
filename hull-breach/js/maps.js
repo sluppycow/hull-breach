@@ -13,9 +13,11 @@ export const T = {
   GURNEY: 9,
   LOCKED: 10,
   EXIT: 11,
+  CRATE: 12,
+  LOCKER: 13,
 };
 
-const SOLID = new Set([T.VOID, T.WALL, T.DOOR, T.PILLAR, T.CONSOLE, T.CRYO, T.GURNEY, T.LOCKED, T.VENT]);
+const SOLID = new Set([T.VOID, T.WALL, T.DOOR, T.PILLAR, T.CONSOLE, T.CRYO, T.GURNEY, T.LOCKED, T.VENT, T.CRATE, T.LOCKER]);
 
 export function isSolid(tile, doors) {
   if (tile === T.DOOR || tile === T.LOCKED) return true;
@@ -62,9 +64,17 @@ function parseDeck(def) {
         case ",": tile = T.GRATE; break;
         case "=": tile = T.VENT; break;
         case "O": tile = T.PILLAR; break;
-        case "C": tile = T.CONSOLE; notes.push({ x: cx, y: cy, text: def.note || "CONSOLE DEAD. LAST LOG CORRUPTED." }); break;
+        case "C": tile = T.CONSOLE; notes.push({ x: cx, y: cy, text: (def.logs && def.logs[(x + y) % def.logs.length]) || def.note || "CONSOLE DEAD. LAST LOG CORRUPTED." }); break;
         case "Y": tile = T.CRYO; break;
         case "G": tile = T.GURNEY; break;
+        case "B":
+          tile = T.CRATE;
+          pickups.push({ kind: "crate", x: cx, y: cy, taken: false, loot: ((x + y) % 2) ? "ammo" : "scrap" });
+          break;
+        case "N":
+          tile = T.LOCKER;
+          pickups.push({ kind: "locker", x: cx, y: cy, taken: false, loot: ((x * 3 + y) % 2) ? "med" : "scrap" });
+          break;
         case "D":
           tile = T.DOOR;
           doors.push({ tx: x, ty: y, open: false, locked: false, breach: 0 });
@@ -117,15 +127,20 @@ const DECK1 = {
   need: "key",
   exitHint: "Cycle the extraction airlock",
   note: "BAY LOG: CLAMPS JAMMED. CREW NOT RESPONDING.",
+  logs: [
+    "BAY LOG: CLAMPS JAMMED. CREW NOT RESPONDING.",
+    "SECURITY: DO NOT OPEN THE EAST LOCK WITHOUT THE CARD.",
+    "LAST SHIFT: SOMETHING MOVED IN THE VENTS.",
+  ],
   rows: [
     "##################################################",
     "#@....*....#........#............#...............#",
     "#..........D........D....1.......#.......A.......#",
-    "#....C.....#........#............#...............#",
+    "#....C..B..#........#............#...............#",
     "#..........#........#............D...............#",
     "#####D######........######D#######.......###L#####",
     "#..........#........#............#.......#.......#",
-    "#...S......#...,,...#....Y..K....#...2...#...S...#",
+    "#...S..N...#...,,...#....Y..K....#...2...#...S...#",
     "#..........#........#............#.......#.......#",
     "#....X.....#........#......C.....#.......#.......#",
     "#..........##########............#########D#######",
@@ -149,14 +164,19 @@ const DECK2 = {
   need: "cell",
   exitHint: "Reach the medbay extraction lock",
   note: "MED LOG: ISOLATE WARD C. DO NOT OPEN WITHOUT POWER.",
+  logs: [
+    "MED LOG: ISOLATE WARD C. DO NOT OPEN WITHOUT POWER.",
+    "TRIAGE: THREE CREW NEVER REACHED THE GURNEYS.",
+    "QUARANTINE SEAL STILL DRAWING EMERGENCY POWER.",
+  ],
   rows: [
     "####################################################",
     "#@.....*.....#..........#..............#...........#",
     "#............D..........D......1.......#.....A.....#",
-    "#.....C......#..........#..............#...........#",
+    "#.....C..B...#..........#..............#...........#",
     "#............#..........#..............D...........#",
     "######D#######..........#####D##########...........#",
-    "#............#..........#..............#...........#",
+    "#............#..........#..............#.....N.....#",
     "#....G..G....#...,,.....#....Y..P.Y....#.....2.....#",
     "#............#..........#..............#...........#",
     "#.....X......#..........#.......C......#...........#",
@@ -182,14 +202,19 @@ const DECK3 = {
   need: "key",
   exitHint: "Cycle the engineering airlock",
   note: "ENG LOG: BRUTE MASS IN THE CORE RING. KEEP FIRING.",
+  logs: [
+    "ENG LOG: BRUTE MASS IN THE CORE RING. KEEP FIRING.",
+    "COOLANT: PRESSURE DROPPING. RING DOORS CYCLED OPEN.",
+    "OVERRIDE KEY LAST SIGNED OUT TO THE CORE OFFICE.",
+  ],
   rows: [
     "######################################################",
     "#@....*......#...........#...............#...........#",
     "#............D...........D.......1.......#.....A.....#",
-    "#.....C......#...........#...............#...........#",
+    "#.....C..B...#...........#...............#...........#",
     "#............#...........#...............D...........#",
     "#######D######...........######D##########...........#",
-    "#............#...........#...............#...........#",
+    "#............#...........#...............#.....N.....#",
     "#....,,......#....O......#.....C....K....#.....2.....#",
     "#............#...........#...............#...........#",
     "#.....S......#...........#...............#...........#",

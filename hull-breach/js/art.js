@@ -1,11 +1,11 @@
 import { TILE, T } from "./maps.js";
 
 export const SUIT_PAL = {
-  grey: { dark: "#2a3036", mid: "#4d5964", lite: "#8b969e", hi: "#c5ced4", boot: "#1a1c1f", trim: "#6a5840" },
-  orange: { dark: "#6a3418", mid: "#c46228", lite: "#e08a45", hi: "#f0c090", boot: "#2a1a12", trim: "#f0d2a0" },
-  hazmat: { dark: "#6a5a12", mid: "#c4b02a", lite: "#e0d060", hi: "#f4eeb0", boot: "#2a2610", trim: "#3a3a28" },
-  black: { dark: "#121418", mid: "#24282e", lite: "#3c444c", hi: "#6a727a", boot: "#0a0b0d", trim: "#8a3030" },
-  bio: { dark: "#8a9088", mid: "#c8cec4", lite: "#e6ebe4", hi: "#f7faf6", boot: "#4a5048", trim: "#3a6a62" },
+  grey: { dark: "#2a3036", mid: "#4d5964", lite: "#8b969e", hi: "#c5ced4", boot: "#1a1c1f", trim: "#6a5840", pack: "#3a342c" },
+  orange: { dark: "#6a3418", mid: "#c46228", lite: "#e08a45", hi: "#f0c090", boot: "#2a1a12", trim: "#f0d2a0", pack: "#5a3018" },
+  hazmat: { dark: "#6a5a12", mid: "#c4b02a", lite: "#e0d060", hi: "#f4eeb0", boot: "#2a2610", trim: "#3a3a28", pack: "#4a4418" },
+  black: { dark: "#121418", mid: "#24282e", lite: "#3c444c", hi: "#6a727a", boot: "#0a0b0d", trim: "#8a3030", pack: "#1a1c20" },
+  bio: { dark: "#8a9088", mid: "#c8cec4", lite: "#e6ebe4", hi: "#f7faf6", boot: "#4a5048", trim: "#3a6a62", pack: "#6a7268" },
 };
 
 export const VISOR_PAL = {
@@ -28,175 +28,335 @@ function hash(x, y) {
   return ((n ^ (n >> 16)) >>> 0) / 4294967296;
 }
 
-function px(ctx, x, y, c) {
-  ctx.fillStyle = c;
-  ctx.fillRect(x, y, 1, 1);
-}
-
-export function bakeTiles() {
-  const make = (draw) => {
-    const c = document.createElement("canvas");
-    c.width = TILE;
-    c.height = TILE;
-    const g = c.getContext("2d");
-    g.imageSmoothingEnabled = false;
-    draw(g);
-    return c;
-  };
-
-  const floor = (variant) => make((g) => {
-    g.fillStyle = variant ? "#4a5158" : "#434a52";
-    g.fillRect(0, 0, 16, 16);
-    g.fillStyle = "#2c3238";
-    g.fillRect(0, 0, 16, 1);
-    g.fillRect(0, 0, 1, 16);
-    g.fillStyle = "#6a727a";
-    g.fillRect(1, 1, 14, 1);
-    g.fillStyle = "#2c3136";
-    for (let i = 0; i < 6; i++) {
-      const x = 2 + ((variant * 3 + i * 5) % 12);
-      const y = 3 + ((variant * 7 + i * 3) % 11);
+function paint(g, rows, pal) {
+  for (let y = 0; y < rows.length; y++) {
+    const row = rows[y];
+    for (let x = 0; x < row.length; x++) {
+      const c = pal[row[x]];
+      if (!c) continue;
+      g.fillStyle = c;
       g.fillRect(x, y, 1, 1);
     }
-    g.fillStyle = "#5a5044";
-    g.fillRect(3, 3, 1, 1);
-    g.fillRect(12, 12, 1, 1);
-    if (variant === 2) {
-      g.fillStyle = "#3a2820";
-      g.fillRect(6, 8, 4, 1);
-      g.fillRect(8, 7, 1, 3);
-    }
-  });
+  }
+}
 
-  const grate = make((g) => {
-    g.fillStyle = "#1c2024";
-    g.fillRect(0, 0, 16, 16);
-    g.fillStyle = "#3a4248";
-    for (let y = 1; y < 16; y += 3) g.fillRect(1, y, 14, 1);
-    g.fillStyle = "#2a3036";
-    for (let x = 2; x < 15; x += 4) g.fillRect(x, 1, 1, 14);
-    g.fillStyle = "#0e1012";
-    g.fillRect(0, 0, 16, 1);
-  });
+function makeTile(rows, pal) {
+  const c = document.createElement("canvas");
+  c.width = TILE;
+  c.height = TILE;
+  const g = c.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  paint(g, rows, pal);
+  return c;
+}
 
-  const wall = make((g) => {
-    g.fillStyle = "#3a424a";
-    g.fillRect(0, 0, 16, 16);
-    g.fillStyle = "#545e68";
-    g.fillRect(1, 1, 14, 6);
-    g.fillStyle = "#2c333a";
-    g.fillRect(1, 8, 14, 7);
-    g.fillStyle = "#4a4034";
-    g.fillRect(2, 3, 2, 1);
-    g.fillRect(12, 11, 2, 1);
-    g.fillStyle = "#1a1e22";
-    g.fillRect(0, 7, 16, 1);
-    g.fillStyle = "#5a4638";
-    g.fillRect(7, 10, 2, 2);
-  });
+const METAL = {
+  "#": "#2a3036",
+  a: "#3c444c",
+  b: "#525c66",
+  c: "#6a7480",
+  d: "#1c2228",
+  r: "#6a4030",
+  s: "#8a7060",
+  k: "#14181c",
+  y: "#c4a04a",
+  g: "#3a6a48",
+  e: "#c4533a",
+  n: "#6aaa62",
+  w: "#d8d2c6",
+  p: "#1a2830",
+  i: "#6a8890",
+  m: "#4a4038",
+  t: "#6a6054",
+  o: "#8a3030",
+};
 
-  const vent = make((g) => {
-    g.fillStyle = "#24282c";
-    g.fillRect(0, 0, 16, 16);
-    g.fillStyle = "#121416";
-    g.fillRect(2, 2, 12, 12);
-    g.fillStyle = "#3a4248";
-    for (let y = 3; y < 13; y += 2) g.fillRect(3, y, 10, 1);
-    g.fillStyle = "#5a4030";
-    g.fillRect(1, 1, 2, 1);
-    g.fillRect(13, 14, 2, 1);
-  });
+export function bakeTiles() {
+  const floorA = makeTile([
+    "dddddddddddddddd",
+    "daaaaaaaaaaaaabd",
+    "dabbbbbbbbbbbbad",
+    "dabaaaaaaaaabbad",
+    "dabaaaccaaaabbad",
+    "dabaaaaaaaaabbad",
+    "dabaaaaaaraabbad",
+    "dabaaaaaaaaabbad",
+    "dabaaaaaaaaabbad",
+    "dabaasaaaaaabbad",
+    "dabaaaaaaaaabbad",
+    "dabaaaaaaaacbbad",
+    "dabaaaaaaaaabbad",
+    "dabbbbbbbbbbbbad",
+    "daaaaaaaaaaaaabd",
+    "dddddddddddddddd",
+  ], METAL);
+  const floorB = makeTile([
+    "dddddddddddddddd",
+    "daaaaaaaaaaaaabd",
+    "dabbbbbbbbbbbbad",
+    "dabbaaaaaaaabbad",
+    "dabbaaaaaaaabbad",
+    "dabbaaaraaaabbad",
+    "dabbaaaaaaaabbad",
+    "dabbaaaaaaaabbad",
+    "dabbaaaaaasabbad",
+    "dabbaaaaaaaabbad",
+    "dabbaaacaaaabbad",
+    "dabbaaaaaaaabbad",
+    "dabbaaaaaaaabbad",
+    "dabbbbbbbbbbbbad",
+    "daaaaaaaaaaaaabd",
+    "dddddddddddddddd",
+  ], METAL);
+  const floorC = makeTile([
+    "dddddddddddddddd",
+    "daaaaaaaaaaaaabd",
+    "dabbbbbbbbbbbbad",
+    "dabaaaaaaaaabbad",
+    "dabaaaaaaaaabbad",
+    "dabaaaaaaaaabbad",
+    "dabarraaaaaabbad",
+    "dabaaraaaaaabbad",
+    "dabaaaaaaaaabbad",
+    "dabaaaaaaaaabbad",
+    "dabaaaaaaaaabbad",
+    "dabaaaaaaaaabbad",
+    "dabaaaaaaaaabbad",
+    "dabbbbbbbbbbbbad",
+    "daaaaaaaaaaaaabd",
+    "dddddddddddddddd",
+  ], METAL);
 
-  const pillar = make((g) => {
-    g.fillStyle = "#3a342c";
-    g.fillRect(3, 1, 10, 14);
-    g.fillStyle = "#5a5248";
-    g.fillRect(4, 2, 8, 3);
-    g.fillStyle = "#2a2620";
-    g.fillRect(4, 12, 8, 2);
-    g.fillStyle = "#6a4030";
-    g.fillRect(7, 6, 2, 4);
-  });
+  const grate = makeTile([
+    "kkkkkkkkkkkkkkkk",
+    "kddddddddddddddk",
+    "kdabkdabkdabkddk",
+    "kddddddddddddddk",
+    "kdabkdabkdabkddk",
+    "kddddddddddddddk",
+    "kdabkdabkdabkddk",
+    "kddkkkkkkkkkkddk",
+    "kdabkdabkdabkddk",
+    "kddddddddddddddk",
+    "kdabkdabkdabkddk",
+    "kddddddddddddddk",
+    "kdabkdabkdabkddk",
+    "kddddddddddddddk",
+    "kddddddddddddddk",
+    "kkkkkkkkkkkkkkkk",
+  ], { ...METAL, a: "#2a3338", b: "#3a2a22" });
 
-  const consoleTile = make((g) => {
-    g.fillStyle = "#2c3338";
-    g.fillRect(1, 4, 14, 10);
-    g.fillStyle = "#1a2220";
-    g.fillRect(3, 6, 10, 5);
-    g.fillStyle = "#3a6a48";
-    g.fillRect(4, 7, 3, 1);
-    g.fillStyle = "#8a4030";
-    g.fillRect(9, 8, 2, 1);
-    g.fillStyle = "#4a5158";
-    g.fillRect(2, 13, 12, 1);
-  });
+  const wall = makeTile([
+    "kkkkkkkkkkkkkkkk",
+    "kbbbbbbbbbbbbbbk",
+    "kbaccaaaaaaccabk",
+    "kbaaaaaaaaaaaabk",
+    "kbaaakaaaaaaakbk",
+    "kbaaaaaaaaaaaabk",
+    "kbddddddddddddbk",
+    "kbaaaaaaaaaaaabk",
+    "kbaaaaaarraaaabk",
+    "kbaaaaaaaaaaaabk",
+    "kbaakaaaaaaakabk",
+    "kbaaaaaaaaaaaabk",
+    "kbaccaaaaaaccabk",
+    "kbbbbbbbbbbbbbbk",
+    "kddddddddddddddk",
+    "kkkkkkkkkkkkkkkk",
+  ], METAL);
 
-  const cryo = make((g) => {
-    g.fillStyle = "#3a444c";
-    g.fillRect(2, 1, 12, 14);
-    g.fillStyle = "#1a2830";
-    g.fillRect(4, 3, 8, 9);
-    g.fillStyle = "#6a8890";
-    g.fillRect(5, 4, 2, 6);
-    g.fillStyle = "#8a3030";
-    g.fillRect(8, 8, 3, 2);
-    g.fillStyle = "#c4b080";
-    g.fillRect(4, 13, 8, 1);
-  });
+  const vent = makeTile([
+    "kkkkkkkkkkkkkkkk",
+    "kbbbbbbbbbbbbbbk",
+    "kbkkkkkkkkkkkkbk",
+    "kbkdadadadadakbk",
+    "kbkkkkkkkkkkkkbk",
+    "kbkdadadadadakbk",
+    "kbkkkkkkkkkkkkbk",
+    "kbkdadadadadakbk",
+    "kbkkkkkkkkkkkkbk",
+    "kbkdadadadadakbk",
+    "kbkkkkkkkkkkkkbk",
+    "kbkdadadadadakbk",
+    "kbkkkkkkkkkkkkbk",
+    "kbbbbbbbbbbbbbbk",
+    "krkbbbbbbbbbbkrk",
+    "kkkkkkkkkkkkkkkk",
+  ], METAL);
 
-  const gurney = make((g) => {
-    g.fillStyle = "#4a4038";
-    g.fillRect(1, 5, 14, 6);
-    g.fillStyle = "#6a6054";
-    g.fillRect(2, 6, 12, 3);
-    g.fillStyle = "#8a3030";
-    g.fillRect(4, 7, 5, 1);
-    g.fillStyle = "#2a2a2a";
-    g.fillRect(2, 11, 2, 2);
-    g.fillRect(12, 11, 2, 2);
-  });
+  const pillar = makeTile([
+    "dddddddddddddddd",
+    "ddkkkkkkkkkkkkdd",
+    "ddkbbbbbbbbbbkdd",
+    "ddkbcccccccbbkdd",
+    "ddkbcaaaaaacbkdd",
+    "ddkbcaaaaaacbkdd",
+    "ddkbcaaarraacbkd",
+    "ddkbcaaaaaacbkdd",
+    "ddkbcaaaaaacbkdd",
+    "ddkbcaaaaaacbkdd",
+    "ddkbcccccccbbkdd",
+    "ddkbbbbbbbbbbkdd",
+    "ddkddddddddddkdd",
+    "ddkkkkkkkkkkkkdd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+  ], METAL);
 
-  const door = (locked, open) => make((g) => {
-    g.fillStyle = "#2a3036";
-    g.fillRect(0, 0, 16, 16);
-    if (open) {
-      g.fillStyle = "#1a1e22";
-      g.fillRect(1, 1, 14, 14);
-      g.fillStyle = "#4a4034";
-      g.fillRect(1, 1, 2, 14);
-      g.fillRect(13, 1, 2, 14);
-    } else {
-      g.fillStyle = locked ? "#4a3028" : "#3a444c";
-      g.fillRect(1, 1, 14, 14);
-      g.fillStyle = "#2a3036";
-      g.fillRect(7, 1, 2, 14);
-      g.fillStyle = locked ? "#c4533a" : "#c4a060";
-      g.fillRect(11, 7, 2, 2);
-      g.fillStyle = "#1a1e22";
-      g.fillRect(3, 3, 3, 1);
-    }
-  });
+  const consoleTile = makeTile([
+    "dddddddddddddddd",
+    "ddkkkkkkkkkkkkdd",
+    "ddkbbbbbbbbbbkdd",
+    "ddkbkkkkkkkkbkdd",
+    "ddkbkgkkwkekbkdd",
+    "ddkbkkkkkkkkbkdd",
+    "ddkbkeekkggkbkdd",
+    "ddkbkkkkkkkkbkdd",
+    "ddkbbbbbbbbbbkdd",
+    "ddkbakakaakabkdd",
+    "ddkbbbbbbbbbbkdd",
+    "ddkkkkkkkkkkkkdd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+  ], METAL);
 
-  const exit = make((g) => {
-    g.fillStyle = "#243028";
-    g.fillRect(0, 0, 16, 16);
-    g.fillStyle = "#3a5a40";
-    g.fillRect(2, 2, 12, 12);
-    g.fillStyle = "#8aaa70";
-    g.fillRect(6, 4, 4, 8);
-    g.fillStyle = "#1a2218";
-    g.fillRect(7, 6, 2, 4);
-  });
+  const cryo = makeTile([
+    "dddddddddddddddd",
+    "dkkkkkkkkkkkkkkd",
+    "dkbbbbbbbbbbbbkd",
+    "dkbiiiiiiiiibbkd",
+    "dkbippppppppibkd",
+    "dkbipwwpppppibkd",
+    "dkbippppppppibkd",
+    "dkbippooopppibkd",
+    "dkbippppppppibkd",
+    "dkbiiiiiiiiibbkd",
+    "dkbbbbbyybbbbbkd",
+    "dkbbbbbbbbbbbbkd",
+    "dkkkkkkkkkkkkkkd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+  ], METAL);
+
+  const gurney = makeTile([
+    "dddddddddddddddd",
+    "dkkkkkkkkkkkkkkd",
+    "dkwwwwwwwwwwwwkd",
+    "dkwhhhhwwwwwwwkd",
+    "dkwwwwwwwwwwwwkd",
+    "dkwooooooooowwkd",
+    "dkwwwwwwwwwwwwkd",
+    "dkkkkkkkkkkkkkkd",
+    "ddkddddddddddkdd",
+    "ddkddddddddddkdd",
+    "ddkkddddddddkkdd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+  ], METAL);
+
+  const crate = makeTile([
+    "dddddddddddddddd",
+    "dkkkkkkkkkkkkkkd",
+    "dkmmmmmmmmmmmmkd",
+    "dkmttttttttttmkd",
+    "dkmtmmmmmmmmtmkd",
+    "dkmtmyyyyyymtmkd",
+    "dkmtmmmmmmmmtmkd",
+    "dkmttttttttttmkd",
+    "dkmmmmmmmmmmmmkd",
+    "dkmrrrmmmmmrrmkd",
+    "dkmmmmmmmmmmmmkd",
+    "dkkkkkkkkkkkkkkd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+  ], METAL);
+
+  const locker = makeTile([
+    "dddddddddddddddd",
+    "dkkkkkkkkkkkkkkd",
+    "dkbbbbbbbbbbbbkd",
+    "dkbaaaaaaaaabbkd",
+    "dkbaaaaaaaaabbkd",
+    "dkbaaaakkaaabbkd",
+    "dkbaaaaaaaaabbkd",
+    "dkbbbbbbbbbbbbkd",
+    "dkbaaaaaaaaabbkd",
+    "dkbaaaakkaaabbkd",
+    "dkbaaaaaaaaabbkd",
+    "dkbbbbbbbbbbbbkd",
+    "dkkkkkkkkkkkkkkd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+  ], METAL);
+
+  const door = (locked, open) => makeTile(open ? [
+    "kkkkkkkkkkkkkkkk",
+    "kbbbbbbbbbbbbbbk",
+    "kbddddddddddddbk",
+    "kbddddddddddddbk",
+    "kbddddddddddddbk",
+    "kbddddddddddddbk",
+    "kbddddddddddddbk",
+    "kbddddddddddddbk",
+    "kbddddddddddddbk",
+    "kbddddddddddddbk",
+    "kbddddddddddddbk",
+    "kbddddddddddddbk",
+    "kbddddddddddddbk",
+    "kbbbbbbbbbbbbbbk",
+    "kykykykykykykykk",
+    "kkkkkkkkkkkkkkkk",
+  ] : [
+    "kkkkkkkkkkkkkkkk",
+    "kbbbbbbbbbbbbbbk",
+    "kbaaaaaaaaaaaabk",
+    "kbaakkaaaakkaabk",
+    "kbaaaaaaaaaaaabk",
+    "kbaaaaaaaaaaaabk",
+    "kbaaaaaaaaaaaabk",
+    "kbaaaaaakkaaaabk",
+    locked ? "kbaaaaaaaaaeaabk" : "kbaaaaaaaaanaabk",
+    "kbaaaaaaaaaaaabk",
+    "kbaaaaaaaaaaaabk",
+    "kbaakkaaaakkaabk",
+    "kbaaaaaaaaaaaabk",
+    "kbbbbbbbbbbbbbbk",
+    "kykykykykykykykk",
+    "kkkkkkkkkkkkkkkk",
+  ], locked && !open ? { ...METAL, a: "#4a3834", b: "#6a4840" } : METAL);
+
+  const exit = makeTile([
+    "kkkkkkkkkkkkkkkk",
+    "kbbbbbbbbbbbbbbk",
+    "kbnnnnnnnnnnnnbk",
+    "kbnaaaaaaaaaanbk",
+    "kbnaaayyyyyaanbk",
+    "kbnaaaykk yaanbk".replace(/ /g, "y"),
+    "kbnaaaykk yaanbk".replace(/ /g, "y"),
+    "kbnaaayyyyyaanbk",
+    "kbnaaaaaaaaaanbk",
+    "kbnnnnnnnnnnnnbk",
+    "kbbbbbbbbbbbbbbk",
+    "kykykykykykykykk",
+    "kkkkkkkkkkkkkkkk",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+    "dddddddddddddddd",
+  ], METAL);
 
   return {
-    floor: [floor(0), floor(1), floor(2)],
-    grate,
-    wall,
-    vent,
-    pillar,
-    console: consoleTile,
-    cryo,
-    gurney,
+    floor: [floorA, floorB, floorC],
+    grate, wall, vent, pillar,
+    console: consoleTile, cryo, gurney, crate, locker,
     door: door(false, false),
     doorOpen: door(false, true),
     locked: door(true, false),
@@ -214,6 +374,8 @@ export function tileImage(atlas, map, tx, ty) {
   if (tile === T.CONSOLE) return atlas.console;
   if (tile === T.CRYO) return atlas.cryo;
   if (tile === T.GURNEY) return atlas.gurney;
+  if (tile === T.CRATE) return atlas.crate;
+  if (tile === T.LOCKER) return atlas.locker;
   if (tile === T.EXIT) return atlas.exit;
   if (tile === T.DOOR || tile === T.LOCKED) {
     const door = map.doors.find((d) => d.tx === tx && d.ty === ty);
@@ -221,207 +383,373 @@ export function tileImage(atlas, map, tx, ty) {
     if (tile === T.LOCKED) return open ? atlas.lockedOpen : atlas.locked;
     return open ? atlas.doorOpen : atlas.door;
   }
-  const v = Math.floor(hash(tx, ty) * 3);
-  return atlas.floor[v];
+  return atlas.floor[Math.floor(hash(tx, ty) * 3)];
 }
 
+export function drawBulkheadEdges(ctx, map, tx, ty, camX, camY, solidFn) {
+  if (map.tiles[ty][tx] !== T.WALL && map.tiles[ty][tx] !== T.VOID) return;
+  const x = Math.round(tx * TILE - camX);
+  const y = Math.round(ty * TILE - camY);
+  ctx.fillStyle = "#8a9098";
+  if (!solidFn(map, tx, ty + 1)) ctx.fillRect(x, y + 13, 16, 3);
+  if (!solidFn(map, tx, ty - 1)) ctx.fillRect(x, y, 16, 2);
+  if (!solidFn(map, tx + 1, ty)) ctx.fillRect(x + 13, y, 3, 16);
+  if (!solidFn(map, tx - 1, ty)) ctx.fillRect(x, y, 2, 16);
+  ctx.fillStyle = "#1a1e22";
+  if (!solidFn(map, tx, ty + 1)) ctx.fillRect(x, y + 15, 16, 1);
+}
+
+export function drawHazard(ctx, x, y) {
+  for (let i = 0; i < 16; i += 4) {
+    ctx.fillStyle = i % 8 === 0 ? "#c4a04a" : "#2a2418";
+    ctx.fillRect(x + i, y + 13, 4, 3);
+  }
+}
+
+function plot(ctx, rows, pal, ox, oy) {
+  for (let y = 0; y < rows.length; y++) {
+    const row = rows[y];
+    for (let x = 0; x < row.length; x++) {
+      const c = pal[row[x]];
+      if (!c) continue;
+      ctx.fillStyle = c;
+      ctx.fillRect(Math.round(ox + x), Math.round(oy + y), 1, 1);
+    }
+  }
+}
+
+function plotRot(ctx, rows, pal, x, y, angle, cx, cy) {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  for (let py = 0; py < rows.length; py++) {
+    const row = rows[py];
+    for (let px = 0; px < row.length; px++) {
+      const c = pal[row[px]];
+      if (!c) continue;
+      const lx = px - cx;
+      const ly = py - cy;
+      ctx.fillStyle = c;
+      ctx.fillRect(Math.round(x + lx * cos - ly * sin), Math.round(y + lx * sin + ly * cos), 1, 1);
+    }
+  }
+}
+
+const BOOT = [
+  ".kk.",
+  "kbbk",
+  "kbbk",
+  ".kk.",
+];
+
 export function drawCorpse(ctx, x, y, rot) {
-  ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
-  ctx.rotate(rot);
-  ctx.fillStyle = "#4a3834";
-  ctx.fillRect(-8, -3, 13, 5);
-  ctx.fillStyle = "#6a5044";
-  ctx.fillRect(-6, -2, 8, 3);
-  ctx.fillStyle = "#2e2826";
-  ctx.fillRect(4, -4, 4, 4);
-  ctx.fillStyle = "#a03028";
-  ctx.fillRect(-3, 2, 6, 2);
-  ctx.restore();
+  const pal = { k: "#1a1412", s: "#6a584c", t: "#8a6a58", b: "#3a3028", o: "#6a1814", h: "#c8b0a0" };
+  plotRot(ctx, [
+    "............",
+    "..kkkkkk....",
+    ".kssssssk...",
+    "ksttootssk..",
+    ".ksssssskhh.",
+    "..kkkkkk.kk.",
+    "...oooo.....",
+    "............",
+  ], pal, x, y, rot, 6, 4);
+  ctx.fillStyle = "rgba(72, 10, 10, 0.7)";
+  for (let i = 1; i < 7; i++) {
+    ctx.fillRect(Math.round(x - Math.cos(rot) * i * 2), Math.round(y - Math.sin(rot) * i * 2 + 2), 2, 1);
+  }
 }
 
 export function drawPickup(ctx, p, t) {
   const bob = Math.round(Math.sin(t * 3 + p.x) * 1);
-  const x = Math.round(p.x);
-  const y = Math.round(p.y + bob);
+  const x = Math.round(p.x) - 3;
+  const y = Math.round(p.y + bob) - 3;
   if (p.kind === "ammo") {
-    ctx.fillStyle = "#8a7040";
-    ctx.fillRect(x - 3, y - 2, 6, 4);
-    ctx.fillStyle = "#c4a060";
-    ctx.fillRect(x - 2, y - 1, 4, 2);
+    plot(ctx, ["......", ".yyyy.", ".ywwy.", ".yyyy.", "......", "......"], { y: "#8a7040", w: "#d8c080" }, x, y);
   } else if (p.kind === "med") {
-    ctx.fillStyle = "#d8d2c6";
-    ctx.fillRect(x - 3, y - 3, 6, 6);
-    ctx.fillStyle = "#a33a32";
-    ctx.fillRect(x - 1, y - 2, 2, 4);
-    ctx.fillRect(x - 2, y - 1, 4, 2);
+    plot(ctx, [".wwww.", ".wooow.", ".woooow", ".wooow.", ".wwww.", "......"], { w: "#d8d2c6", o: "#a33a32" }, x, y);
   } else if (p.kind === "scrap") {
-    ctx.fillStyle = "#6a5840";
-    ctx.fillRect(x - 3, y - 2, 5, 3);
-    ctx.fillStyle = "#8a8478";
-    ctx.fillRect(x - 1, y - 3, 3, 2);
+    plot(ctx, ["......", ".ssss.", ".sccs.", ".ssss.", "......", "......"], { s: "#6a5840", c: "#b0a898" }, x, y);
   } else if (p.kind === "key") {
-    ctx.fillStyle = "#c4a060";
-    ctx.fillRect(x - 3, y - 1, 6, 2);
-    ctx.fillRect(x + 1, y - 3, 2, 3);
-  } else if (p.kind === "cell") {
-    ctx.fillStyle = "#3a6a58";
-    ctx.fillRect(x - 2, y - 4, 4, 8);
-    ctx.fillStyle = "#8ad0a0";
-    ctx.fillRect(x - 1, y - 2, 2, 3);
+    plot(ctx, ["......", ".yyyy.", ".y..yy", ".yyyy.", "......", "......"], { y: "#d8b45a" }, x, y);
+  } else {
+    plot(ctx, ["..gg..", ".gwwg.", ".gwwg.", ".gwwg.", "..gg..", "......"], { g: "#3a6a58", w: "#8ad0a0" }, x, y);
   }
 }
 
-function part(ctx, x, y, w, h, c) {
-  ctx.fillStyle = c;
-  ctx.fillRect(Math.round(x), Math.round(y), w, h);
-}
+const GUNS_PIX = {
+  pistol: [
+    "..............",
+    "....kkkkkk....",
+    "...kssssssk...",
+    "...kswwwwsk...",
+    "....kkbbkk....",
+    ".....kbbk.....",
+    "......kk......",
+  ],
+  shotgun: [
+    "................",
+    "..kkkkkkkkkkkk..",
+    ".krrssssssssrrk.",
+    ".kswwsssssswwsk.",
+    ".krrssssssssrrk.",
+    "..kkbbbbbbbbkk..",
+    "....kk....kk....",
+    ".....kkkkkk.....",
+  ],
+  smg: [
+    "...............",
+    "...kkkkkkkkk...",
+    "..ksssssssswk..",
+    "..kswwwwwsssk..",
+    "...kkbbkkkkk...",
+    "....kmmmmk.....",
+    "....kmmmmk.....",
+    ".....kkkk......",
+  ],
+  carbine: [
+    "..................",
+    ".kk...............",
+    "kbbkkkkkkkkkkk....",
+    ".ksssssssssssswk..",
+    "..kkbbbbkkkkkkk...",
+    "....kmmmmk........",
+    ".....kkkk.........",
+  ],
+  rail: [
+    "....................",
+    "..kkkkkkkkkkkkkkkk..",
+    ".kssccssccssccsswwk.",
+    ".kswwwwwwwwwwwwwwsk.",
+    ".kssccssccssccssssk.",
+    "..kkbbbbkkkkkkkkkk..",
+    "....kk......kk......",
+    ".....kkkkkkkk.......",
+  ],
+};
+
+const GUN_PAL = {
+  k: "#12161a",
+  s: "#8a949c",
+  w: "#e4dcc8",
+  b: "#5a4634",
+  r: "#8a3030",
+  m: "#3a444c",
+  c: "#6ec0c8",
+};
 
 export function drawPlayer(ctx, p, cosmetics, time) {
   const pal = SUIT_PAL[cosmetics.suit] || SUIT_PAL.grey;
   const visor = VISOR_PAL[cosmetics.visor] || VISOR_PAL.amber;
   const limp = p.hp < p.maxHp * 0.38;
   const phase = p.walk;
-  const stride = Math.sin(phase) * (p.moving ? (limp ? 3.2 : 4.2) : 0);
-  const bob = p.moving ? Math.abs(Math.sin(phase)) * (limp ? 1.8 : 1.2) : Math.sin(time * 2) * 0.35;
-  const sway = Math.sin(phase) * (p.moving ? 1.4 : 0.25);
+  const stride = Math.sin(phase) * (p.moving ? (limp ? 3.4 : 4.4) : 0);
+  const bob = p.moving ? Math.abs(Math.sin(phase)) * (limp ? 1.8 : 1.15) : Math.sin(time * 2.1) * 0.3;
+  const sway = Math.sin(phase) * (p.moving ? 1.5 : 0.2);
   const ang = p.aim;
   const ca = Math.cos(ang);
   const sa = Math.sin(ang);
   const px0 = p.x;
   const py0 = p.y - bob;
 
-  ctx.fillStyle = "rgba(0,0,0,0.4)";
+  ctx.fillStyle = "rgba(0,0,0,0.42)";
   ctx.beginPath();
-  ctx.ellipse(p.x, p.y + 7, 8, 3.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(p.x, p.y + 8, 8, 3.4, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const boot = (side, along) => {
+  const bootPal = { k: "#0e1012", b: pal.boot };
+  const placeBoot = (side, along) => {
     const ox = ca * along - sa * side;
     const oy = sa * along + ca * side;
-    part(ctx, px0 + ox - 2, py0 + oy + 4, 4, 3, pal.boot);
-    part(ctx, px0 + ox - 1, py0 + oy + 3, 3, 2, pal.dark);
+    plotRot(ctx, BOOT, bootPal, px0 + ox, py0 + oy + 5, ang, 2, 2);
   };
-  const drag = limp ? -2.2 : 0;
-  boot(-3.1, stride);
-  boot(3.1, -stride + drag);
+  placeBoot(-3.4, stride);
+  placeBoot(3.4, -stride + (limp ? -2.4 : 0));
 
-  ctx.save();
-  ctx.translate(px0, py0);
-  ctx.rotate(ang);
-  ctx.rotate(limp ? 0.16 : sway * 0.035);
+  const lean = limp ? 0.18 : sway * 0.04;
+  const bodyPal = {
+    k: "#121416",
+    d: pal.dark,
+    m: pal.mid,
+    l: pal.lite,
+    h: pal.hi,
+    t: pal.trim,
+    p: pal.pack,
+    v: visor,
+    g: "#f4efe4",
+    c: p.hp < p.maxHp * 0.5 ? "#2a1010" : visor,
+  };
 
-  part(ctx, -5, -4, 9, 8, pal.mid);
-  part(ctx, -3, -3, 6, 5, pal.lite);
-  part(ctx, -6, -6, 4, 4, pal.dark);
-  part(ctx, 2, -6, 4, 4, pal.dark);
-  part(ctx, -2, -1, 4, 2, pal.trim);
+  plotRot(ctx, [
+    ".kkkk.",
+    "kpppppk",
+    "kpttpk",
+    "kpppppk",
+    "kpttpk",
+    ".kkkk.",
+  ], bodyPal, px0, py0, ang + lean, 8.2, 3);
 
-  const arm = Math.sin(phase + 0.6) * (p.moving ? 1.3 : 0);
-  part(ctx, 1, -7 + arm * 0.25, 5, 3, pal.mid);
-  part(ctx, 1, 4 - arm * 0.25, 5, 3, pal.mid);
+  plotRot(ctx, [
+    "..dddddd..",
+    ".dmmmmmmd.",
+    "dmllllllmd",
+    "dmltttllmd",
+    "dmllllllmd",
+    ".dmmmmmmd.",
+    "..dddddd..",
+  ], bodyPal, px0, py0, ang + lean, 5, 3.5);
 
-  part(ctx, 3, -4, 6, 8, pal.lite);
-  part(ctx, 5, -3, 4, 5, visor);
-  part(ctx, 7, -2, 1, 2, "#f4efe4");
-  if (p.hp < p.maxHp * 0.5) {
-    ctx.fillStyle = "#2a1010";
-    ctx.fillRect(6, -3, 1, 5);
-    ctx.fillRect(5, 0, 4, 1);
-  }
+  const arm = Math.sin(phase + 0.7) * (p.moving ? 1.2 : 0);
+  plotRot(ctx, [
+    "kkkk",
+    "kllk",
+    "kmmk",
+    ".kk.",
+  ], bodyPal, px0, py0, ang + lean, -1.5, 6.2 - arm * 0.15);
+  plotRot(ctx, [
+    "kkkk",
+    "kllk",
+    "kmmk",
+    ".kk.",
+  ], bodyPal, px0, py0, ang + lean, -1.2, -2.4 + arm * 0.15);
+
+  plotRot(ctx, [
+    "..hhhh..",
+    ".hllllh.",
+    "hlvvvvlh",
+    "hlvgcvlh",
+    "hlvvvvlh",
+    ".hllllh.",
+    "..hhhh..",
+  ], bodyPal, px0, py0, ang + lean, -1.2, 3.5);
 
   const recoil = p.recoil || 0;
-  const gunY = Math.sin(phase * 0.5) * 0.5;
-  drawGunLocal(ctx, p.gun, 6 - recoil, gunY, pal);
-  ctx.restore();
-}
-
-function drawGunLocal(ctx, gun, x, y, pal) {
-  if (gun === "shotgun") {
-    part(ctx, x, y - 1, 11, 3, "#4a4034");
-    part(ctx, x + 9, y - 1, 4, 3, "#8a7048");
-    part(ctx, x + 2, y + 2, 3, 3, pal.dark);
-  } else if (gun === "smg") {
-    part(ctx, x, y - 1, 9, 3, "#3a444c");
-    part(ctx, x + 3, y + 2, 3, 4, "#1a1e22");
-    part(ctx, x + 8, y - 1, 3, 2, "#c4b8a0");
-  } else if (gun === "carbine") {
-    part(ctx, x, y - 1, 12, 3, "#4a5448");
-    part(ctx, x + 4, y + 2, 3, 4, "#2a2e28");
-    part(ctx, x + 9, y - 3, 3, 2, "#8a9080");
-  } else if (gun === "rail") {
-    part(ctx, x - 1, y - 2, 14, 3, "#3a4650");
-    part(ctx, x + 10, y - 3, 5, 4, "#7aa0b0");
-    part(ctx, x + 3, y + 1, 4, 3, "#1a2228");
-  } else {
-    part(ctx, x, y - 1, 8, 3, "#5a6066");
-    part(ctx, x + 7, y - 1, 3, 2, "#d0c8b4");
-    part(ctx, x + 2, y + 2, 3, 3, "#2a2e32");
-  }
+  const gun = GUNS_PIX[p.gun] || GUNS_PIX.pistol;
+  const gunSway = Math.sin(phase * 0.5) * 0.4;
+  const gunCy = Math.floor(gun.length / 2);
+  plotRot(ctx, gun, GUN_PAL, px0, py0 + gunSway, ang + lean, -2 + recoil, gunCy);
 }
 
 export function drawMonster(ctx, m, time) {
   const x = m.x;
   const y = m.y;
-  ctx.fillStyle = "rgba(0,0,0,0.4)";
+  const wound = m.maxHp ? 1 - Math.max(0, m.hp) / m.maxHp : 0;
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
   ctx.beginPath();
-  ctx.ellipse(x, y + (m.type === "stalker" ? 3 : 5), m.type === "brute" ? 9 : 6, 3, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, y + (m.type === "stalker" ? 4 : 6), m.type === "brute" ? 11 : 7, 3.2, 0, 0, Math.PI * 2);
   ctx.fill();
 
   if (m.type === "stalker") {
-    const sway = Math.sin(m.walk) * 2.4;
-    const crawl = Math.sin(m.walk * 1.7) * 1.8;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(m.aim);
-    part(ctx, -8, -3 + crawl * 0.2, 14, 5, "#3a3028");
-    part(ctx, -5, -4, 9, 3, "#524438");
-    part(ctx, 4, -3, 4, 4, "#5a4034");
-    part(ctx, 7, -2, 2, 2, "#e06048");
-    part(ctx, -7, -6 + sway * 0.3, 3, 3, "#241c18");
-    part(ctx, -2, 3 - sway * 0.3, 3, 3, "#241c18");
-    part(ctx, 2, -6 - sway * 0.2, 3, 3, "#241c18");
-    part(ctx, -10, 1, 4, 2, "#5a2820");
-    ctx.restore();
+    const sk = Math.sin(m.walk * 1.8);
+    const pal = { k: "#120e0c", d: "#2a221c", m: "#3e3228", e: "#f2efe4", p: "#d8d0c4", b: "#5a2018" };
+    plotRot(ctx, [
+      "..................",
+      "....kkkkkkkk......",
+      "..kkddddddddkk....",
+      ".kddmmmmmmmmddk...",
+      "kddmmppppmmmmddk..",
+      ".kddmmmmmmmmddk...",
+      "..kkddddddddkk....",
+      "....kkkkkkkk......",
+    ], pal, x, y, m.aim, 8, 4);
+    const limb = (lx, ly, flip) => {
+      plotRot(ctx, ["kk.", ".kd", "..k"], pal, x, y, m.aim + flip * sk * 0.4, lx, ly);
+    };
+    limb(2, 7, 1);
+    limb(6, 7, -1);
+    limb(2, -1, -1);
+    limb(7, -1, 1);
+    limb(10, 6, 1);
+    limb(11, 0, -1);
+    plotRot(ctx, ["ee", "pp"], pal, x, y, m.aim, -4, 3.2);
     return;
   }
 
   if (m.type === "brute") {
-    const stomp = Math.abs(Math.sin(m.walk)) * 2;
-    const sway = Math.sin(m.walk) * 1.8;
-    ctx.save();
-    ctx.translate(x, y - stomp * 0.35);
-    ctx.rotate(m.aim);
-    part(ctx, -5, 6, 4, 4, "#1a1614");
-    part(ctx, 2, 6, 4, 4, "#1a1614");
-    part(ctx, -8, -7, 16, 13, "#4a3c32");
-    part(ctx, -6, -5, 12, 9, "#5c4a3c");
-    part(ctx, -10, -4 + sway * 0.25, 4, 7, "#2e2822");
-    part(ctx, 6, -4 - sway * 0.25, 4, 7, "#2e2822");
-    part(ctx, -3, -11, 8, 5, "#3a342c");
-    part(ctx, 2, -9, 3, 2, "#d05040");
-    part(ctx, -5, 1, 10, 2, "#6a4a38");
-    ctx.restore();
+    const stomp = Math.abs(Math.sin(m.walk)) * 1.6;
+    const sway = Math.sin(m.walk) * 0.08;
+    const pal = { k: "#14100e", d: "#3a2e26", m: "#5a4638", l: "#6e5848", e: "#e05040", r: "#6a3028", a: "#2a2420" };
+    plotRot(ctx, [".kk.", "kddk", "kddk", ".kk."], pal, x, y + 7 - stomp * 0.2, m.aim, 2, 2);
+    plotRot(ctx, [".kk.", "kddk", "kddk", ".kk."], pal, x, y + 7 + stomp * 0.15, m.aim, 2, -3);
+    plotRot(ctx, [
+      "....kkkkkkkk....",
+      "..kkddddddddkk..",
+      ".kddmmmmmmmmddk.",
+      "kddmllllllllmddk",
+      "kdmllllllllllmdk",
+      "kddmllllllllmddk",
+      ".kddmmmmmmmmddk.",
+      "..kkddddddddkk..",
+      "....kkkkkkkk....",
+    ], pal, x, y - stomp * 0.3, m.aim + sway, 8, 4.5);
+    plotRot(ctx, [
+      "kkkkkk",
+      "kddddk",
+      "kdrrdk",
+      ".kkkk.",
+    ], pal, x, y, m.aim + sway, -6, -2 + sway * 8);
+    plotRot(ctx, [
+      "kkkkkk",
+      "kddddk",
+      "kdrrdk",
+      ".kkkk.",
+    ], pal, x, y, m.aim + sway, -5, 8 - sway * 8);
+    plotRot(ctx, [
+      ".kkkk.",
+      "kmmmmk",
+      "kmeekk",
+      ".kkkk.",
+    ], pal, x, y, m.aim, -7, 3);
     return;
   }
 
   const limp = Math.sin(m.walk);
-  const drag = Math.sin(m.walk * 0.5) * 2.8;
-  const twitch = Math.sin(time * 17 + m.x) > 0.86 ? 2 : 0;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(m.aim);
-  part(ctx, -3, 5, 3, 3, "#1c1816");
-  part(ctx, 2, 5 + drag * 0.35, 3, 3, "#1c1816");
-  part(ctx, -5, -4, 9, 8, "#6a7468");
-  part(ctx, -3, -2, 6, 5, "#8a5848");
-  part(ctx, -7, -3 + limp, 3, 4, "#3e4840");
-  part(ctx, 4, -3 - limp, 3, 4, "#3e4840");
-  part(ctx, 1 + twitch, -9, 6, 5, "#5a4a3c");
-  part(ctx, 4 + twitch, -8, 3, 2, "#f06048");
-  part(ctx, 5 + twitch, -8, 1, 1, "#ffe0c0");
-  part(ctx, -2, 1, 4, 2, "#c03830");
-  ctx.restore();
+  const drag = Math.sin(m.walk * 0.5) * (2.2 + wound * 2);
+  const twitch = Math.sin(time * 19 + m.x) > 0.82 ? 1 : 0;
+  const reach = 1 + Math.sin(m.walk * 1.3) * 1.4;
+  const pal = {
+    k: "#161210",
+    s: "#5a5048",
+    t: "#7a6458",
+    o: "#6a1814",
+    h: "#d8cfc4",
+    j: "#b8a898",
+    e: "#f0e6dc",
+    b: "#3a3028",
+  };
+  plotRot(ctx, [".kk.", "kbbk", ".kk."], pal, x, y + 6, m.aim, 2, 2);
+  plotRot(ctx, [".kk.", "kbbk", ".kk."], pal, x, y + 6 + drag * 0.4, m.aim, 2, -2);
+  plotRot(ctx, [
+    "..kkkkk..",
+    ".ksssssk.",
+    "ksstttssk",
+    "ksttootsk",
+    "ksstttssk",
+    ".ksssssk.",
+    "..kkkkk..",
+  ], pal, x, y, m.aim + limp * 0.05, 4.5, 4);
+  plotRot(ctx, [
+    "kkk...",
+    "kttk..",
+    ".kttk.",
+    "..kkk.",
+  ], pal, x, y, m.aim, -2, 6 + reach);
+  plotRot(ctx, [
+    "...kkk",
+    "..kttk",
+    ".kttk.",
+    ".kkk..",
+  ], pal, x, y, m.aim, -1, -3);
+  plotRot(ctx, [
+    ".hhhh.",
+    "hhjjhh",
+    "hjeejh",
+    "hhjjhh",
+    ".hhhh.",
+  ], pal, x, y, m.aim, -5, 2.5 + twitch);
+  if (wound > 0.35) {
+    ctx.fillStyle = "#5a0c0c";
+    ctx.fillRect(Math.round(x - 1), Math.round(y + 2), 2, 2);
+  }
 }
 
 export function drawGunIcon(canvas, gunId) {
@@ -429,31 +757,19 @@ export function drawGunIcon(canvas, gunId) {
   g.imageSmoothingEnabled = false;
   g.fillStyle = "#0c0e11";
   g.fillRect(0, 0, canvas.width, canvas.height);
-  g.save();
-  g.translate(10, canvas.height / 2);
-  const pal = SUIT_PAL.grey;
-  if (gunId === "shotgun") {
-    g.fillStyle = "#3a342c"; g.fillRect(4, -3, 40, 6);
-    g.fillStyle = "#6a5840"; g.fillRect(40, -3, 12, 6);
-    g.fillStyle = pal.dark; g.fillRect(10, 3, 8, 8);
-  } else if (gunId === "smg") {
-    g.fillStyle = "#2c3338"; g.fillRect(6, -3, 34, 6);
-    g.fillStyle = "#1a1e22"; g.fillRect(16, 3, 8, 12);
-    g.fillStyle = "#8a8478"; g.fillRect(38, -2, 8, 3);
-  } else if (gunId === "carbine") {
-    g.fillStyle = "#3a4038"; g.fillRect(4, -3, 46, 6);
-    g.fillStyle = "#2a2e28"; g.fillRect(18, 3, 8, 10);
-    g.fillStyle = "#6a7068"; g.fillRect(36, -6, 10, 3);
-  } else if (gunId === "rail") {
-    g.fillStyle = "#2a3038"; g.fillRect(2, -3, 50, 6);
-    g.fillStyle = "#4a6070"; g.fillRect(42, -6, 16, 10);
-    g.fillStyle = "#1a2228"; g.fillRect(14, 3, 12, 8);
-  } else {
-    g.fillStyle = "#3a3e42"; g.fillRect(8, -3, 28, 6);
-    g.fillStyle = "#8a8478"; g.fillRect(34, -2, 8, 3);
-    g.fillStyle = "#2a2e32"; g.fillRect(14, 3, 8, 8);
+  const rows = GUNS_PIX[gunId] || GUNS_PIX.pistol;
+  const cols = Math.max(...rows.map((r) => r.length));
+  const scale = Math.max(1, Math.min(3, Math.floor((canvas.width - 4) / cols), Math.floor((canvas.height - 2) / rows.length)));
+  const ox = Math.floor((canvas.width - cols * scale) / 2);
+  const oy = Math.floor((canvas.height - rows.length * scale) / 2);
+  for (let y = 0; y < rows.length; y++) {
+    for (let x = 0; x < rows[y].length; x++) {
+      const c = GUN_PAL[rows[y][x]];
+      if (!c) continue;
+      g.fillStyle = c;
+      g.fillRect(ox + x * scale, oy + y * scale, scale, scale);
+    }
   }
-  g.restore();
 }
 
 export function drawSuitIcon(canvas, suitId, visorId) {
@@ -461,12 +777,32 @@ export function drawSuitIcon(canvas, suitId, visorId) {
   g.imageSmoothingEnabled = false;
   g.fillStyle = "#0c0e11";
   g.fillRect(0, 0, canvas.width, canvas.height);
-  const pal = SUIT_PAL[suitId] || SUIT_PAL.grey;
-  const visor = VISOR_PAL[visorId] || VISOR_PAL.amber;
-  g.fillStyle = pal.boot; g.fillRect(28, 28, 6, 4); g.fillRect(38, 28, 6, 4);
-  g.fillStyle = pal.mid; g.fillRect(26, 14, 20, 14);
-  g.fillStyle = pal.lite; g.fillRect(30, 16, 12, 8);
-  g.fillStyle = pal.dark; g.fillRect(22, 16, 6, 8); g.fillRect(44, 16, 6, 8);
-  g.fillStyle = pal.lite; g.fillRect(30, 6, 14, 10);
-  g.fillStyle = visor; g.fillRect(36, 8, 8, 6);
+  g.save();
+  g.translate(canvas.width / 2, canvas.height / 2 + 2);
+  g.scale(2.35, 2.35);
+  drawPlayer(g, {
+    x: 0, y: 0, aim: -Math.PI / 2, walk: 0.8, moving: false,
+    hp: 100, maxHp: 100, recoil: 0, gun: "pistol",
+  }, { suit: suitId, visor: visorId }, 0);
+  g.restore();
+}
+
+export function drawCasing(ctx, c) {
+  const x = Math.round(c.x);
+  const y = Math.round(c.y);
+  if (c.kind === "shell") {
+    ctx.fillStyle = "#6a1814";
+    ctx.fillRect(x, y, 3, 2);
+    ctx.fillStyle = "#c43a32";
+    ctx.fillRect(x, y, 2, 2);
+    ctx.fillStyle = "#e0c070";
+    ctx.fillRect(x + 2, y, 1, 2);
+  } else {
+    ctx.fillStyle = "#8a6a28";
+    ctx.fillRect(x, y, 3, 2);
+    ctx.fillStyle = "#e0c060";
+    ctx.fillRect(x, y, 2, 1);
+    ctx.fillStyle = "#f4e8b0";
+    ctx.fillRect(x, y, 1, 1);
+  }
 }

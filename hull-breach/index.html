@@ -16,18 +16,23 @@
 
     <div id="hud" class="hidden" aria-hidden="true">
       <div class="hud-top">
-        <div class="hud-block">
-          <div class="hud-label">SUIT</div>
-          <div class="bar"><i id="hp-fill"></i></div>
-          <div class="hud-label">STAMINA</div>
+        <div class="hud-block vitals">
+          <div class="hud-label">EVA VITALS</div>
+          <div class="bar hp"><i id="hp-fill"></i></div>
+          <canvas id="ecg" width="92" height="12" aria-hidden="true"></canvas>
+          <div class="hud-label">O2 / STAMINA</div>
           <div class="bar stam"><i id="stam-fill"></i></div>
         </div>
         <div class="hud-block hud-mid">
           <div id="deck-name">DECK 01</div>
           <div id="objective">Find the docking keycard</div>
+          <div id="reload-wrap" class="hidden"><span>RELOAD</span><i id="reload-fill"></i></div>
         </div>
         <div class="hud-block hud-right">
-          <div id="weapon-name">MK-4 PISTOL</div>
+          <div class="weapon-row">
+            <canvas id="gun-icon" width="56" height="22" aria-hidden="true"></canvas>
+            <div id="weapon-name">MK-4 PISTOL</div>
+          </div>
           <div id="ammo-read">8 / 16</div>
           <div id="scrap-read">SCRAP 0</div>
           <div id="kit-read">MED 0</div>
