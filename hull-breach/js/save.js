@@ -16,6 +16,7 @@ export const GUNS = {
     range: 420,
     pierce: 1,
     kick: 1.6,
+    weight: 1.4,
   },
   shotgun: {
     id: "shotgun",
@@ -32,6 +33,7 @@ export const GUNS = {
     range: 240,
     pierce: 1,
     kick: 3.4,
+    weight: 3.6,
   },
   smg: {
     id: "smg",
@@ -48,6 +50,7 @@ export const GUNS = {
     range: 340,
     pierce: 1,
     kick: 1.1,
+    weight: 2.8,
   },
   carbine: {
     id: "carbine",
@@ -64,6 +67,7 @@ export const GUNS = {
     range: 460,
     pierce: 1,
     kick: 1.8,
+    weight: 3.2,
   },
   rail: {
     id: "rail",
@@ -80,6 +84,7 @@ export const GUNS = {
     range: 560,
     pierce: 3,
     kick: 4.2,
+    weight: 4.4,
   },
 };
 

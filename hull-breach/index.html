@@ -58,6 +58,29 @@
       <button type="button" class="tbtn use" data-act="interact">USE</button>
       <button type="button" class="tbtn" data-act="med">MED</button>
       <button type="button" class="tbtn" data-act="swap">GUN</button>
+      <button type="button" class="tbtn jump" data-act="jump">JUMP</button>
+      <button type="button" class="tbtn body" data-act="body">BODY</button>
+    </div>
+
+    <div id="kit-panel" class="hidden" aria-hidden="true">
+      <div class="kit-card">
+        <header class="kit-head">
+          <span>BODY // TRAUMA</span>
+          <b id="weight-read">0.0 / 16.0 KG</b>
+          <button type="button" id="kit-close" class="menu-btn ghost small">CLOSE</button>
+        </header>
+        <div class="kit-grid">
+          <div class="body-col">
+            <canvas id="body-sil" width="72" height="128" aria-label="Body injury diagram"></canvas>
+            <div id="limb-list" class="limb-list"></div>
+          </div>
+          <div class="inv-col">
+            <div class="kit-label">INVENTORY</div>
+            <div id="inv-grid" class="inv-grid"></div>
+            <p id="kit-hint" class="fine">Tap a wound, then the matching supply. Bandage stops bleeding. Splint sets a break. Painkillers ease bruises.</p>
+          </div>
+        </div>
+      </div>
     </div>
 
     <section id="screen-title" class="screen title-screen">
@@ -82,7 +105,7 @@
     <section id="screen-settings" class="screen hidden">
       <div class="panel">
         <h2>SETTINGS</h2>
-        <p class="fine">A/D move · W/S climb · Ctrl crouch · mouse aim · click fire · R reload · E use · F lamp · H medkit · Q swap · Shift sprint</p>
+        <p class="fine">A/D move · W jump / climb · S climb · Ctrl crouch · mouse aim · click fire · R reload · E use · F lamp · H medkit · B or Tab body · Q swap · Shift sprint</p>
         <div class="menu-col">
           <button type="button" id="btn-mute-settings" class="menu-btn ghost">AUDIO ON</button>
           <button type="button" class="menu-btn" data-back="title">BACK</button>

@@ -161,12 +161,12 @@ function renderArmory() {
           drawSuitIcon(c, save.suit, save.visor);
           const col = item.id === "amber" ? "#e0b050" : item.id === "red" ? "#d05040" : item.id === "green" ? "#70d070" : "#e8e2d2";
           g.fillStyle = col;
-          g.beginPath();
-          g.moveTo(58, 28);
-          g.lineTo(90, 16);
-          g.lineTo(90, 40);
-          g.closePath();
-          g.fill();
+          for (let x = 58; x <= 90; x++) {
+            const t = (x - 58) / 32;
+            const y0 = Math.round(28 - t * 12);
+            const y1 = Math.round(28 + t * 12);
+            g.fillRect(x, y0, 1, Math.max(1, y1 - y0));
+          }
         }
         const info = document.createElement("div");
         info.innerHTML = `<h3>${item.name}</h3><p>Rendered on the suit, visor, or beam.</p><div class="meta">${owned ? (save[group.key] === item.id ? "WORN" : "OWNED") : item.cost + " SCRAP"}</div>`;
@@ -202,9 +202,12 @@ function fitCanvas() {
   const vw = Math.max(1, window.innerWidth);
   const vh = Math.max(1, window.innerHeight);
   const phone = vw <= 960 && vh <= 520;
-  let logicalW = phone ? 422 : 640;
-  if (!phone && vw < 1100) logicalW = 560;
-  const logicalH = Math.max(160, Math.round(logicalW * vh / vw));
+  // Integer CSS scale keeps every world pixel a hard square. Phones stay at 1x
+  // so a 390px-tall view can still show the deck below, stairs, and a drop.
+  let scale = 1;
+  if (!phone && vw % 2 === 0 && vh % 2 === 0 && vw >= 960 && vh >= 540) scale = 2;
+  const logicalW = Math.max(160, Math.round(vw / scale));
+  const logicalH = Math.max(120, Math.round(vh / scale));
   canvas.style.width = "100%";
   canvas.style.height = "100%";
   game.resizeView(logicalW, logicalH);
@@ -302,11 +305,15 @@ window.__HULL = {
   setSave: (next) => { save = next; persist(); },
   startDeck: (id) => game.startDeck(id),
   stageShowcase: () => game.stageShowcase(),
+  openBody: () => game.openBody(),
+  getKit: () => game.getKit(),
+  applySupply: (kind) => game.applySupply(kind),
   stageMedbay: () => game.stageMedbay(),
   stageBrute: () => game.stageBrute(),
   stageLineup: () => game.stageLineup(),
   stageCloseupSpecialist: () => game.stageCloseupSpecialist(),
   stageCloseupMonsters: () => game.stageCloseupMonsters(),
+  stageCloseupNewMonsters: () => game.stageCloseupNewMonsters(),
   setCloseup: (v) => game.setCloseup(v),
   resizeView: (w, h) => game.resizeView(w, h),
   poseAim: (angle) => game.poseAim(angle),

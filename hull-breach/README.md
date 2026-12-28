@@ -10,8 +10,8 @@ Serve this folder and open it in a browser:
 python3 -m http.server 8080
 ```
 
-- Desktop: A/D move, W/S climb ladders, mouse aim, click fire, R reload, E use, F lamp, H medkit, Shift sprint, 1-5 weapons, Esc pause.
-- Phone: rotate to landscape. Left stick moves, right stick aims, and the on-screen buttons fire, reload, use, lamp, medkit, swap, and sprint.
+- Desktop: A/D move, W jump or climb, S climb down, mouse aim, click fire, R reload, E use, F lamp, H medkit, B or Tab body and inventory, Shift sprint, 1-5 weapons, Esc pause.
+- Phone: rotate to landscape. Left stick moves, right stick aims, and the on-screen buttons fire, reload, use, lamp, jump, medkit, body, swap, and crouch.
 
 Progress, scrap, guns, upgrades, and cosmetics are stored in `localStorage`.
 
