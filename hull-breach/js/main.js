@@ -199,9 +199,15 @@ function syncTouch() {
 }
 
 function fitCanvas() {
-  const scale = Math.max(1, Math.floor(Math.min(window.innerWidth / 844, window.innerHeight / 390)));
-  canvas.style.width = `${844 * scale}px`;
-  canvas.style.height = `${390 * scale}px`;
+  const vw = Math.max(1, window.innerWidth);
+  const vh = Math.max(1, window.innerHeight);
+  const phone = vw <= 960 && vh <= 520;
+  let logicalW = phone ? 422 : 640;
+  if (!phone && vw < 1100) logicalW = 560;
+  const logicalH = Math.max(160, Math.round(logicalW * vh / vw));
+  canvas.style.width = "100%";
+  canvas.style.height = "100%";
+  game.resizeView(logicalW, logicalH);
 }
 
 function fitRotate() {
@@ -299,6 +305,10 @@ window.__HULL = {
   stageMedbay: () => game.stageMedbay(),
   stageBrute: () => game.stageBrute(),
   stageLineup: () => game.stageLineup(),
+  stageCloseupSpecialist: () => game.stageCloseupSpecialist(),
+  stageCloseupMonsters: () => game.stageCloseupMonsters(),
+  setCloseup: (v) => game.setCloseup(v),
+  resizeView: (w, h) => game.resizeView(w, h),
   poseAim: (angle) => game.poseAim(angle),
   setFullLight: (v) => game.setFullLight(v),
   openArmory: () => { renderArmory(); show("screen-armory"); },

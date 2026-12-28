@@ -35,7 +35,7 @@ export const GUNS = {
   },
   smg: {
     id: "smg",
-    name: "VEKTOR-9 SMG",
+    name: "PLASMA CUTTER",
     cost: 180,
     mag: 24,
     reserve: 48,
@@ -51,7 +51,7 @@ export const GUNS = {
   },
   carbine: {
     id: "carbine",
-    name: "RIVET ASSAULT CARBINE",
+    name: "ASSAULT CARBINE",
     cost: 260,
     mag: 20,
     reserve: 40,
@@ -67,7 +67,7 @@ export const GUNS = {
   },
   rail: {
     id: "rail",
-    name: "HEAVY SLUG RAIL RIFLE",
+    name: "PULSE RIFLE",
     cost: 400,
     mag: 3,
     reserve: 6,

@@ -1,12 +1,12 @@
 import { TILE, T, tileAt } from "./maps.js";
 import {
-  PAL, SUIT_PAL, VISOR_PAL, LAMP_PAL,
+  PAL, SUIT_PAL, VISOR_PAL, LAMP_PAL, PLAYER_H,
   drawGun, drawGunIcon, drawPlayer, drawMonster, drawCorpse, drawProp,
   drawPickup, drawCasing, drawDoor as drawDoorSprite, drawLadder, drawSuitIcon,
   drawEyeGlints, gunLength, rect,
 } from "./sprites.js";
 
-export { SUIT_PAL, VISOR_PAL, LAMP_PAL, drawGun, drawGunIcon, drawPlayer, drawMonster, drawCorpse, drawProp, drawPickup, drawCasing, drawSuitIcon, drawEyeGlints, gunLength };
+export { SUIT_PAL, VISOR_PAL, LAMP_PAL, PLAYER_H, drawGun, drawGunIcon, drawPlayer, drawMonster, drawCorpse, drawProp, drawPickup, drawCasing, drawSuitIcon, drawEyeGlints, gunLength };
 
 export function drawDoor(ctx, seal, map, time) {
   drawDoorSprite(ctx, seal, map, time, TILE);
@@ -34,6 +34,41 @@ function cachedTile(key, paint) {
   return canvas;
 }
 
+export function bakeMapLayer(map) {
+  const canvas = document.createElement("canvas");
+  canvas.width = map.pxW;
+  canvas.height = map.pxH;
+  const g = canvas.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  for (let ty = 0; ty < map.h; ty++) {
+    for (let tx = 0; tx < map.w; tx++) {
+      const tile = tileAt(map, tx, ty);
+      const n = hash(tx, ty);
+      const aboveWall = ty > 0 && tileAt(map, tx, ty - 1) === T.WALL;
+      const belowFloor = ty < map.h - 1 && tileAt(map, tx, ty + 1) === T.FLOOR;
+      const baseKey = [tile, n, tx % 8, ty % 5, aboveWall ? 1 : 0, belowFloor ? 1 : 0, tx % 4, tx % 6, tx % 3].join(":");
+      const tileCanvas = cachedTile(baseKey, (gg) => paintTile(gg, map, tx, ty, 0, 0, 0, true));
+      g.drawImage(tileCanvas, tx * TILE, ty * TILE);
+    }
+  }
+  return canvas;
+}
+
+export function drawLiveTiles(ctx, map, camX, camY, viewW, viewH, time) {
+  const x0 = Math.max(0, Math.floor(camX / TILE) - 1);
+  const y0 = Math.max(0, Math.floor(camY / TILE) - 1);
+  const x1 = Math.min(map.w - 1, Math.ceil((camX + viewW) / TILE) + 1);
+  const y1 = Math.min(map.h - 1, Math.ceil((camY + viewH) / TILE) + 1);
+  for (let ty = y0; ty <= y1; ty++) {
+    for (let tx = x0; tx <= x1; tx++) {
+      const tile = tileAt(map, tx, ty);
+      if (tile === T.AIR || tile === T.EXIT || tile === T.DOOR || tile === T.LOCKED) {
+        paintTile(ctx, map, tx, ty, Math.round(tx * TILE - camX), Math.round(ty * TILE - camY), time, false);
+      }
+    }
+  }
+}
+
 export function drawColumn(ctx, map, tx, ty, camX, camY, time) {
   const tile = tileAt(map, tx, ty);
   const x = Math.round(tx * TILE - camX);
@@ -54,17 +89,20 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
   const n = hash(tx, ty);
 
   if (tile === T.WALL) {
-    rect(ctx, x, y, TILE, TILE, "#12161b");
-    rect(ctx, x + 1, y + 1, TILE - 2, TILE - 2, "#222830");
-    rect(ctx, x + 2, y + 2, TILE - 4, 2, "#464f5a");
-    rect(ctx, x + 2, y + 4, TILE - 4, 1, "#2a3038");
+    rect(ctx, x, y, TILE, TILE, "#101418");
+    rect(ctx, x + 1, y + 1, TILE - 2, TILE - 2, "#1e252c");
+    rect(ctx, x + 2, y + 2, TILE - 4, 2, "#4a5560");
+    rect(ctx, x + 2, y + 5, TILE - 4, 1, "#2a323a");
     rect(ctx, x + 2, y + TILE - 4, TILE - 4, 2, "#0b0d10");
-    rect(ctx, x + 4, y + 6, 2, 2, "#5a6570");
-    rect(ctx, x + TILE - 7, y + TILE - 8, 2, 2, "#2a3038");
+    rect(ctx, x + 5, y + 8, 2, 2, "#6a7580");
+    rect(ctx, x + TILE - 8, y + TILE - 9, 2, 2, "#2a3038");
+    if (tx % 2 === 0) rect(ctx, x + 8, y + 12, TILE - 16, 1, "#161c22");
     if (n % 5 === 0) rect(ctx, x + 8, y + 16, 10, 2, PAL.rustDark);
     if (n % 7 === 0) rect(ctx, x + 14, y + 10, 5, 3, PAL.rustMid);
+    if (n % 9 === 0) rect(ctx, x + 18, y + 20, 2, 8, PAL.bloodDeep);
     if (tx % 4 === 0) rect(ctx, x, y, 2, TILE, "#0b0d10");
-    dither(ctx, x + 10, y + 20, n, "#1a2026");
+    if ((n & 3) === 0) rect(ctx, x + 11, y + 22, 1, 1, "#141a20");
+    if ((n & 5) === 1) rect(ctx, x + 21, y + 14, 1, 1, "#3a271f");
     return;
   }
   if (tile === T.PIPE) {
@@ -79,16 +117,20 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
     return;
   }
   if (tile === T.FLOOR) {
-    rect(ctx, x, y, TILE, TILE, "#1a2026");
-    rect(ctx, x, y, TILE, 3, "#5a6570");
-    rect(ctx, x, y + 3, TILE, 2, "#464f5a");
-    rect(ctx, x, y + 5, TILE, 2, "#8a6a30");
+    rect(ctx, x, y, TILE, TILE, "#161c22");
+    rect(ctx, x, y, TILE, 2, "#6a7580");
+    rect(ctx, x, y + 2, TILE, 2, "#464f5a");
+    rect(ctx, x, y + 4, TILE, 1, "#8a6a30");
     for (let i = 2; i < TILE - 2; i += 4) {
-      rect(ctx, x + i, y + 10, 2, 16, "#0c1014");
-      rect(ctx, x + i + 2, y + 10, 1, 16, "#2a333c");
+      rect(ctx, x + i, y + 8, 2, 12, "#0c1014");
+      rect(ctx, x + i + 2, y + 8, 1, 12, "#2a333c");
     }
-    rect(ctx, x, y + TILE - 4, TILE, 4, "#0b0d10");
-    if (n % 4 === 0) rect(ctx, x + 6, y + 16, 3, 2, PAL.rustDark);
+    rect(ctx, x, y + 22, TILE, 3, "#12161a");
+    rect(ctx, x, y + 25, TILE, 3, "#2a221c");
+    rect(ctx, x + ((tx * 5) % 20), y + 26, 8, 2, "#3a271f");
+    rect(ctx, x, y + TILE - 3, TILE, 3, "#0b0d10");
+    if (n % 4 === 0) rect(ctx, x + 6, y + 14, 3, 2, PAL.rustDark);
+    if (n % 6 === 0) rect(ctx, x + 16, y + 18, 4, 1, PAL.bloodDeep);
     return;
   }
   if (tile === T.WINDOW) {
@@ -117,23 +159,39 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
   }
   if (tile === T.AIR || tile === T.EXIT || tile === T.DOOR || tile === T.LOCKED) {
     if (baseOnly) {
-      const shade = 18 + (n % 6);
-      rect(ctx, x, y, TILE, TILE, `rgb(${shade + 6},${shade + 10},${shade + 14})`);
-      rect(ctx, x + 2, y + 2, TILE - 4, 1, "#2a333c");
-      if (tx % 2 === 0) rect(ctx, x, y, 1, TILE, "#101419");
-      rect(ctx, x + 4, y + 16, TILE - 8, 1, "#1a2228");
-      rect(ctx, x + 6, y + 6, 1, 1, "#464f5a");
-      rect(ctx, x + 24, y + 24, 1, 1, "#2a333c");
+      const shade = 14 + (n % 5);
+      rect(ctx, x, y, TILE, TILE, `rgb(${shade + 4},${shade + 8},${shade + 12})`);
+      rect(ctx, x + 1, y + 10, TILE - 2, 1, "#1a2228");
+      rect(ctx, x + 1, y + 22, TILE - 2, 1, "#141a20");
+      if (tx % 2 === 0) rect(ctx, x, y, 1, TILE, "#0e1216");
+      rect(ctx, x + 6, y + 6, 1, 1, "#3a444e");
+      rect(ctx, x + 22, y + 18, 1, 1, "#2a333c");
+      if ((n & 1) === 0) rect(ctx, x + 14, y + 16, 1, 1, "#243038");
       if (n % 6 === 0) rect(ctx, x + 10, y + 20, 8, 2, PAL.rustDark);
       if (n % 11 === 0) {
         rect(ctx, x + 12, y + 8, 2, 10, PAL.blood);
         rect(ctx, x + 14, y + 16, 1, 6, PAL.bloodDeep);
       }
+      // distant machinery silhouettes
+      if (n % 8 === 0) {
+        rect(ctx, x + 4, y + 12, 10, 14, "#12181e");
+        rect(ctx, x + 6, y + 14, 6, 2, "#2a333c");
+        rect(ctx, x + 7, y + 18, 2, 6, "#1c242c");
+      }
       if (ty > 0 && tileAt(map, tx, ty - 1) === T.WALL) {
-        rect(ctx, x, y, TILE, 8, "#1a1410");
-        rect(ctx, x, y + 2, TILE, 4, PAL.rustDark);
-        rect(ctx, x, y + 2, TILE, 1, PAL.rustMid);
-        rect(ctx, x + ((tx * 3) % 20), y + 2, 3, 3, "#5a6570");
+        rect(ctx, x, y, TILE, 10, "#14110e");
+        rect(ctx, x, y + 1, TILE, 3, "#2a3038");
+        rect(ctx, x, y + 4, TILE, 3, PAL.rustDark);
+        rect(ctx, x, y + 4, TILE, 1, PAL.rustMid);
+        rect(ctx, x + ((tx * 3) % 20), y + 3, 4, 4, "#5a6570");
+        if (tx % 3 === 0) {
+          rect(ctx, x + 8, y + 8, 16, 6, "#1a2026");
+          rect(ctx, x + 10, y + 10, 12, 2, "#0b0d10");
+        }
+      }
+      if (ty < map.h - 1 && tileAt(map, tx, ty + 1) === T.FLOOR) {
+        rect(ctx, x, y + TILE - 6, TILE, 6, "#101418");
+        rect(ctx, x + 2, y + TILE - 5, TILE - 4, 2, "#2a221c");
       }
       if (tile === T.EXIT) {
         rect(ctx, x + 4, y + 8, TILE - 8, 20, "#1a1410");
@@ -142,14 +200,19 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
       }
     }
     if (!baseOnly) {
-      if (ty > 0 && tileAt(map, tx, ty - 1) === T.WALL && tx % 5 === 0) {
+      if (ty > 0 && tileAt(map, tx, ty - 1) === T.WALL && tx % 4 === 0) {
         const sway = Math.round(Math.sin(time * 1.3 + tx) * 2);
-        rect(ctx, x + 14 + sway, y + 6, 2, 18, "#2a221c");
-        rect(ctx, x + 14 + sway, y + 22, 2, 4, PAL.rustMid);
+        rect(ctx, x + 14 + sway, y + 8, 2, 16, "#2a221c");
+        rect(ctx, x + 15 + sway, y + 8, 1, 16, "#1a1410");
+        rect(ctx, x + 14 + sway, y + 22, 2, 3, PAL.rustMid);
+      }
+      if (ty > 0 && tileAt(map, tx, ty - 1) === T.WALL && tx % 7 === 2) {
+        const drip = 6 + ((Math.floor(time * 8) + tx) % 10);
+        rect(ctx, x + 20, y + 8, 1, drip, "rgba(90, 110, 120, 0.35)");
       }
       if (ty < map.h - 1 && tileAt(map, tx, ty + 1) === T.FLOOR && tx % 3 !== 1) {
         const pulse = 0.45 + 0.55 * Math.abs(Math.sin(time * Math.PI * 2 * 0.35 + tx * 0.2));
-        rect(ctx, x + 4, y + TILE - 4, TILE - 8, 2, pulse > 0.7 ? PAL.amberGlow : PAL.amber);
+        rect(ctx, x + 4, y + TILE - 3, TILE - 8, 2, pulse > 0.7 ? PAL.amberGlow : PAL.amber);
       }
     }
   }
@@ -177,201 +240,157 @@ function hash2(x, y) {
 let titleCache = null;
 function buildTitle(w, h) {
   const data = new Uint8ClampedArray(w * h * 4);
-  const plot = (x, y, col, a = 255) => put(data, w, h, x, y, col, a);
   const shade = (base, x, y, lift) => {
     const g = hash2(x, y);
     return [
-      Math.max(0, Math.min(255, base[0] + lift + (g - 0.5) * 8)),
-      Math.max(0, Math.min(255, base[1] + lift + (g - 0.5) * 8)),
-      Math.max(0, Math.min(255, base[2] + lift + (g - 0.5) * 6)),
+      Math.max(0, Math.min(255, base[0] + lift + (g - 0.5) * 10)),
+      Math.max(0, Math.min(255, base[1] + lift + (g - 0.5) * 10)),
+      Math.max(0, Math.min(255, base[2] + lift + (g - 0.5) * 8)),
     ];
   };
-  // recessed corridor wall with panel seams, rivets, and grime
+  const floorY = h - Math.max(28, Math.round(h * 0.16));
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const panelX = x & 31;
-      const panelY = y & 31;
-      let col = shade(panelY < 16 ? [34, 40, 48] : [26, 31, 38], x, y, y < 40 ? -6 : 0);
-      if (panelX === 0 || panelY === 0) col = [14, 16, 20];
-      if (panelX === 1 || panelY === 1) col = [58, 66, 76];
-      if (panelX === 3 && panelY === 3) col = [92, 100, 110];
-      if (hash2(x, y) > 0.978) col = [58, 39, 31];
-      if (y > h - 54) col = shade([22, 26, 32], x, y, 0);
+      const panel = 18;
+      const panelX = x % panel;
+      const panelY = y % panel;
+      let col = shade(y < h * 0.22 ? [28, 34, 40] : [22, 27, 33], x, y, y < 24 ? -4 : 0);
+      if (panelX === 0 || panelY === 0) col = [12, 14, 18];
+      if (panelX === 1 || panelY === 1) col = [52, 60, 70];
+      if (panelX === 3 && panelY === 3) col = [78, 86, 96];
+      if (hash2(x, y) > 0.982) col = [58, 39, 31];
+      if (hash2(x + 3, y) > 0.993) col = [42, 28, 24];
+      if (y > floorY) col = shade([20, 24, 30], x, y, 0);
       put(data, w, h, x, y, col);
     }
   }
-  // vertical conduit bank on the left of the airlock
+  // left conduit bank
+  const bankX = Math.round(w * 0.46);
   for (let i = 0; i < 4; i++) {
-    const px = 430 + i * 16;
-    for (let y = 28; y < h - 50; y++) {
+    const px = bankX + i * 7;
+    for (let y = 18; y < floorY; y++) {
       put(data, w, h, px, y, [42, 48, 56]);
-      put(data, w, h, px + 1, y, [78, 86, 96]);
-      put(data, w, h, px + 2, y, [36, 42, 50]);
-      put(data, w, h, px + 3, y, [22, 26, 32]);
-      if (y % 46 === 8) {
-        for (let k = -1; k < 6; k++) put(data, w, h, px + k, y, [90, 98, 108]);
+      put(data, w, h, px + 1, y, [74, 82, 92]);
+      put(data, w, h, px + 2, y, [28, 34, 40]);
+      if (y % 28 === 6) {
+        for (let k = -1; k < 5; k++) put(data, w, h, px + k, y, [88, 96, 106]);
       }
       if (hash2(px, y) > 0.96) put(data, w, h, px + 1, y, [90, 61, 46]);
     }
   }
-  // floor grating with a lit lip and recessed slots
-  for (let y = h - 52; y < h; y++) {
+  // floor grating
+  for (let y = floorY; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      let col = [28, 32, 38];
-      if (y === h - 52) col = [96, 104, 114];
-      if (y === h - 51) col = [58, 64, 72];
-      if (y === h - 49) col = [122, 92, 42];
-      const slot = x % 8;
-      if (y > h - 46 && slot < 3) col = [12, 14, 18];
-      if (y > h - 46 && slot === 3) col = [48, 54, 62];
-      if (hash2(x, y) > 0.982) col = [74, 46, 34];
-      if (x > w * 0.55 && y > h - 40 && hash2(x, y + 3) > 0.97) col = [76, 16, 20];
+      let col = [26, 30, 36];
+      if (y === floorY) col = [92, 100, 110];
+      if (y === floorY + 1) col = [54, 60, 68];
+      if (y === floorY + 3) col = [112, 84, 38];
+      const slot = x % 6;
+      if (y > floorY + 6 && slot < 2) col = [10, 12, 16];
+      if (y > floorY + 6 && slot === 2) col = [44, 50, 58];
+      if (hash2(x, y) > 0.984) col = [74, 46, 34];
+      if (x > w * 0.58 && y > floorY + 8 && hash2(x, y + 3) > 0.972) col = [76, 16, 20];
       put(data, w, h, x, y, col);
     }
   }
-  // overhead pipes, thick enough to read against the wall
+  // overhead pipes
   for (let x = 0; x < w; x++) {
-    for (let t = 0; t < 16; t++) {
-      let col = t < 3 ? [96, 62, 44] : t < 6 ? [58, 64, 72] : [36, 42, 50];
-      if (t === 1 || t === 4) col = [138, 92, 62];
-      if (t === 8) col = [78, 86, 96];
-      put(data, w, h, x, 14 + t, col);
+    for (let t = 0; t < 10; t++) {
+      let col = t < 2 ? [96, 62, 44] : t < 5 ? [58, 64, 72] : [32, 38, 46];
+      if (t === 1 || t === 3) col = [128, 86, 58];
+      put(data, w, h, x, 8 + t, col);
     }
-    put(data, w, h, x, 31, [22, 26, 32]);
-    put(data, w, h, x, 32, [86, 94, 104]);
-    if (x % 42 === 0) {
-      for (let t = 0; t < 16; t++) put(data, w, h, x, 14 + t, [108, 116, 126]);
-      put(data, w, h, x + 1, 20, [70, 78, 88]);
-    }
-  }
-  // hanging cables, two pixels wide so they survive the dark
-  for (let i = 0; i < 11; i++) {
-    const cx = 36 + i * 38;
-    const len = 42 + (i % 5) * 16;
-    for (let y = 32; y < 32 + len; y++) {
-      const sway = Math.round(Math.sin(y * 0.07 + i) * 4);
-      put(data, w, h, cx + sway, y, [78, 56, 42]);
-      put(data, w, h, cx + sway + 1, y, [42, 30, 24]);
-      put(data, w, h, cx + sway + 2, y, [28, 20, 16]);
-      if (y === 32 + len - 1) {
-        put(data, w, h, cx + sway, y, [122, 78, 52]);
-        put(data, w, h, cx + sway + 1, y + 1, [90, 61, 46]);
-      }
+    put(data, w, h, x, 18, [78, 86, 96]);
+    if (x % 28 === 0) {
+      for (let t = 0; t < 10; t++) put(data, w, h, x, 8 + t, [108, 116, 126]);
     }
   }
 
-  // derelict airlock on the right
-  const dx = Math.floor(w * 0.58);
-  const top = 62;
-  const bot = h - 54;
-  const left = dx;
-  const right = w - 28;
-  // heavy recessed bulkhead frame with bevel lighting
-  for (let y = top - 22; y < bot + 16; y++) {
-    for (let x = left - 26; x < right + 18; x++) {
+  const left = Math.round(w * 0.58);
+  const right = w - Math.max(10, Math.round(w * 0.03));
+  const top = Math.round(h * 0.16);
+  const bot = floorY - 2;
+  for (let y = top - 12; y < bot + 8; y++) {
+    for (let x = left - 14; x < right + 8; x++) {
       const inDoor = x >= left && x < right && y >= top && y < bot;
       if (inDoor) continue;
-      const edgeL = x - (left - 26);
-      const edgeT = y - (top - 22);
-      const edgeR = (right + 17) - x;
-      const edgeB = (bot + 15) - y;
-      const rim = Math.min(edgeL, edgeT, edgeR, edgeB);
-      let col = shade([48, 54, 62], x, y, rim < 3 ? 16 : rim < 8 ? 4 : -8);
-      if (rim === 0) col = [108, 116, 126];
-      if (rim === 1) col = [72, 80, 90];
-      if (x === left - 1 || x === right || y === top - 1 || y === bot) col = [12, 14, 18];
+      const rim = Math.min(x - (left - 14), y - (top - 12), (right + 7) - x, (bot + 7) - y);
+      let col = shade([46, 52, 60], x, y, rim < 2 ? 18 : rim < 6 ? 4 : -6);
+      if (rim === 0) col = [112, 120, 130];
+      if (rim === 1) col = [70, 78, 88];
+      if (x === left - 1 || x === right || y === top - 1 || y === bot) col = [10, 12, 16];
       if (hash2(x + 4, y) > 0.97) col = [90, 61, 46];
-      if ((x + y) % 17 === 0 && rim > 4 && rim < 10) col = [70, 78, 88];
       put(data, w, h, x, y, col);
     }
   }
-  // recessed door slabs
   for (let y = top; y < bot; y++) {
     for (let x = left; x < right; x++) {
       const inset = Math.min(x - left, right - 1 - x, y - top, bot - 1 - y);
-      let col = shade(inset < 8 ? [42, 46, 52] : [38, 32, 30], x, y, inset < 8 ? 8 : 2);
-      if (inset === 0) col = [14, 16, 20];
-      if (inset === 7) col = [78, 70, 64];
-      const seamY = (y - top - 10) % 26;
-      const seamX = (x - left - 12) % 34;
-      if (inset >= 8 && seamY === 0) col = [18, 16, 16];
-      if (inset >= 8 && seamY === 1) col = [86, 74, 66];
-      if (inset >= 8 && seamY === 2) col = [52, 44, 40];
-      if (inset >= 8 && seamX === 0) col = [24, 20, 20];
-      if (inset >= 8 && seamX === 1) col = [64, 56, 50];
-      if (inset >= 8 && hash2(x + 9, y) > 0.985) col = [90, 61, 46];
+      let col = shade(inset < 5 ? [40, 44, 50] : [36, 30, 28], x, y, inset < 5 ? 8 : 2);
+      if (inset === 0) col = [12, 14, 18];
+      if (inset === 4) col = [78, 70, 64];
+      const seamY = (y - top - 6) % 16;
+      const seamX = (x - left - 8) % 22;
+      if (inset >= 5 && seamY === 0) col = [16, 14, 14];
+      if (inset >= 5 && seamY === 1) col = [82, 70, 62];
+      if (inset >= 5 && seamX === 0) col = [22, 18, 18];
+      if (inset >= 5 && hash2(x + 9, y) > 0.986) col = [90, 61, 46];
       put(data, w, h, x, y, col);
     }
   }
-  // inspection window with a dark interior and a faint reflection
-  const wx0 = left + 86;
-  const wy0 = top + 28;
-  for (let y = wy0; y < wy0 + 28; y++) {
-    for (let x = wx0; x < wx0 + 62; x++) {
-      const edge = x === wx0 || y === wy0 || x === wx0 + 61 || y === wy0 + 27;
-      let col = edge ? [86, 94, 104] : [10, 12, 16];
-      if (!edge && x > wx0 + 8 && x < wx0 + 18 && y > wy0 + 4 && y < wy0 + 10) col = [42, 36, 32];
-      if (!edge && hash2(x, y) > 0.985) col = [70, 62, 54];
-      put(data, w, h, x, y, col);
+  const wx0 = left + Math.round((right - left) * 0.28);
+  const wy0 = top + Math.round((bot - top) * 0.16);
+  const ww = Math.max(28, Math.round((right - left) * 0.34));
+  const wh = Math.max(12, Math.round((bot - top) * 0.16));
+  for (let y = wy0; y < wy0 + wh; y++) {
+    for (let x = wx0; x < wx0 + ww; x++) {
+      const edge = x === wx0 || y === wy0 || x === wx0 + ww - 1 || y === wy0 + wh - 1;
+      put(data, w, h, x, y, edge ? [86, 94, 104] : [8, 10, 14]);
     }
   }
-  // door ribs and rivets
-  for (let i = 0; i < 5; i++) {
-    const rx = left + 18 + i * 36;
-    for (let y = top + 14; y < bot - 32; y++) {
+  const ribCount = 5;
+  for (let i = 0; i < ribCount; i++) {
+    const rx = left + 10 + Math.round(i * ((right - left - 24) / (ribCount - 1)));
+    for (let y = top + 8; y < bot - 16; y++) {
       put(data, w, h, rx, y, [84, 92, 102]);
-      put(data, w, h, rx + 1, y, [40, 44, 50]);
-      put(data, w, h, rx + 2, y, [22, 24, 28]);
-      if (y % 22 === 0) put(data, w, h, rx + 1, y, [120, 128, 136]);
+      put(data, w, h, rx + 1, y, [36, 40, 46]);
+      if (y % 14 === 0) put(data, w, h, rx + 1, y, [120, 128, 136]);
     }
   }
-  // weathered caution stripes
-  for (let y = bot - 28; y < bot - 12; y++) {
-    for (let x = left + 10; x < right - 10; x++) {
-      const stripe = Math.floor((x * 0.7 + y) / 7) & 1;
-      let col = stripe ? [156, 112, 46] : [28, 22, 14];
-      if (hash2(x, y) > 0.9) col = stripe ? [110, 78, 36] : [22, 18, 12];
-      if (y === bot - 28 || y === bot - 13) col = [18, 16, 12];
+  const stripeTop = bot - Math.max(10, Math.round((bot - top) * 0.12));
+  for (let y = stripeTop; y < bot - 4; y++) {
+    for (let x = left + 6; x < right - 6; x++) {
+      const stripe = Math.floor((x * 0.7 + y) / 5) & 1;
+      let col = stripe ? [148, 106, 42] : [26, 20, 14];
+      if (hash2(x, y) > 0.9) col = stripe ? [104, 74, 34] : [20, 16, 12];
       put(data, w, h, x, y, col);
     }
   }
-  // rust streaks and dried blood
-  for (let i = 0; i < 22; i++) {
-    const sx = left + 8 + (i * 19) % (right - left - 20);
-    const sy = top + 6 + (i * 11) % 36;
-    for (let k = 0; k < 22 + (i % 11); k++) {
-      const wobble = Math.round(Math.sin(k * 0.4 + i) * 1.4);
+  for (let i = 0; i < 16; i++) {
+    const sx = left + 6 + (i * 13) % Math.max(8, right - left - 16);
+    const sy = top + 4 + (i * 7) % 18;
+    for (let k = 0; k < 14 + (i % 8); k++) {
+      const wobble = Math.round(Math.sin(k * 0.4 + i) * 1.2);
       put(data, w, h, sx + wobble, sy + k, i % 3 ? [74, 46, 34] : [76, 16, 20], 230);
-      if (k % 3 === 0) put(data, w, h, sx + wobble + 1, sy + k, [48, 28, 22], 180);
     }
   }
-  for (let k = 0; k < 86; k++) {
-    const drip = Math.round(Math.sin(k * 0.2) * 1.5);
-      put(data, w, h, left + 24 + drip, top + 8 + k, [110, 28, 32]);
-    put(data, w, h, left + 25 + drip, top + 8 + k, [76, 16, 20]);
-    put(data, w, h, left + 26 + drip, top + 10 + k, [58, 14, 18]);
-    put(data, w, h, right - 36, top + 12 + k, [92, 22, 26]);
-    put(data, w, h, right - 35, top + 12 + k, [76, 16, 20]);
-    if (k % 2 === 0) put(data, w, h, right - 35, top + 16 + k, [48, 12, 16]);
+  for (let k = 0; k < Math.round((bot - top) * 0.7); k++) {
+    const drip = Math.round(Math.sin(k * 0.2) * 1.4);
+    put(data, w, h, left + 12 + drip, top + 4 + k, [110, 28, 32]);
+    put(data, w, h, left + 13 + drip, top + 4 + k, [76, 16, 20]);
+    put(data, w, h, right - 16, top + 8 + k, [92, 22, 26]);
   }
-  for (let k = 0; k < 64; k++) {
-    put(data, w, h, left - 8, top + 4 + k, [90, 61, 46]);
-    put(data, w, h, left - 7, top + 10 + k, [58, 39, 31]);
-    put(data, w, h, right + 6, top + 16 + k, [74, 46, 34]);
+  for (let x = left + 16; x < left + Math.round((right - left) * 0.45); x++) {
+    put(data, w, h, x, bot - 3, [76, 16, 20]);
+    if (x % 3 === 0) put(data, w, h, x, floorY + 4, [58, 16, 18]);
   }
-  for (let x = left + 30; x < left + 120; x++) {
-    put(data, w, h, x, bot - 6, [76, 16, 20]);
-    if (x % 3 === 0) put(data, w, h, x, bot - 5, [48, 12, 16]);
-    if (x % 5 === 0) put(data, w, h, x + 1, bot + 8, [58, 16, 18]);
-  }
-  // overhead strobe housing
-  for (let y = top - 28; y < top - 10; y++) {
-    for (let x = left + 78; x < left + 132; x++) {
-      const edge = y === top - 28 || y === top - 11 || x === left + 78 || x === left + 131;
+  const strobeX = left + Math.round((right - left) * 0.38);
+  for (let y = top - 16; y < top - 6; y++) {
+    for (let x = strobeX; x < strobeX + 28; x++) {
+      const edge = y === top - 16 || y === top - 7 || x === strobeX || x === strobeX + 27;
       put(data, w, h, x, y, edge ? [70, 62, 58] : [24, 16, 16]);
     }
   }
-  void plot;
 
   const canvas = document.createElement("canvas");
   canvas.width = w;
@@ -380,6 +399,7 @@ function buildTitle(w, h) {
   const img = g.createImageData(w, h);
   img.data.set(data);
   g.putImageData(img, 0, 0);
+  canvas._meta = { left, right, top, bot, floorY, wx0, wy0, ww, wh, strobeX };
   return canvas;
 }
 
@@ -387,39 +407,59 @@ export function drawTitleScene(ctx, time, w, h) {
   if (!titleCache || titleCache.width !== w || titleCache.height !== h) titleCache = buildTitle(w, h);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(titleCache, 0, 0);
-
+  const meta = titleCache._meta;
   const strobe = Math.sin(time * Math.PI * 2 * 0.35) > 0;
-  const dx = Math.floor(w * 0.58);
-  // animated crimson emergency strobe
-  ctx.fillStyle = strobe ? "#7a181e" : "#3a1818";
-  ctx.fillRect(dx + 86, 36, 36, 10);
-  ctx.fillStyle = strobe ? "#c45a52" : "#4a2020";
-  ctx.fillRect(dx + 96, 38, 16, 6);
-  if (strobe) {
-    ctx.fillStyle = "rgba(122, 24, 30, 0.20)";
-    ctx.fillRect(dx - 30, 28, w - dx + 10, h - 64);
-    ctx.fillStyle = "rgba(122, 24, 30, 0.16)";
-    ctx.fillRect(0, h - 58, w, 58);
-    ctx.fillStyle = "rgba(168, 48, 42, 0.10)";
-    ctx.fillRect(dx + 70, 48, 90, 70);
+
+  // swaying cables
+  for (let i = 0; i < 9; i++) {
+    const cx = 16 + i * Math.round(w / 12);
+    const len = 18 + (i % 5) * 8;
+    for (let y = 18; y < 18 + len; y++) {
+      const sway = Math.round(Math.sin(time * 1.1 + y * 0.08 + i) * 3);
+      ctx.fillStyle = "#6a4a38";
+      ctx.fillRect(cx + sway, y, 2, 1);
+      ctx.fillStyle = "#2a1c16";
+      ctx.fillRect(cx + sway + 2, y, 1, 1);
+    }
   }
 
-  // drifting dust and steam
-  for (let i = 0; i < 42; i++) {
-    const px = (i * 67 + Math.floor(time * 14) + (i % 5) * 9) % w;
-    const py = 50 + ((i * 29 + Math.floor(time * (8 + (i % 3)))) % (h - 110));
-    ctx.fillStyle = i % 4 === 0 ? "rgba(180, 170, 150, 0.28)" : "rgba(120, 116, 108, 0.18)";
+  ctx.fillStyle = strobe ? "#7a181e" : "#3a1818";
+  ctx.fillRect(meta.strobeX + 4, meta.top - 14, 20, 6);
+  ctx.fillStyle = strobe ? "#c45a52" : "#4a2020";
+  ctx.fillRect(meta.strobeX + 10, meta.top - 13, 8, 4);
+  if (strobe) {
+    ctx.fillStyle = "rgba(122, 24, 30, 0.22)";
+    ctx.fillRect(meta.left - 16, meta.top - 18, w - meta.left + 8, meta.bot - meta.top + 28);
+    ctx.fillStyle = "rgba(122, 24, 30, 0.14)";
+    ctx.fillRect(0, meta.floorY, w, h - meta.floorY);
+  }
+
+  // silhouette flicker behind the viewport glass
+  const flicker = Math.sin(time * 2.4) > 0.55 || Math.sin(time * 7.1) > 0.92;
+  if (flicker) {
+    const sx = meta.wx0 + Math.round(meta.ww * 0.42);
+    const sy = meta.wy0 + 3;
+    ctx.fillStyle = "rgba(18, 12, 12, 0.85)";
+    ctx.fillRect(sx, sy + 4, 4, 7);
+    ctx.fillRect(sx + 1, sy, 3, 4);
+    ctx.fillRect(sx - 1, sy + 6, 2, 4);
+    ctx.fillRect(sx + 4, sy + 5, 2, 5);
+  }
+
+  for (let i = 0; i < 36; i++) {
+    const px = (i * 47 + Math.floor(time * 12) + (i % 5) * 7) % w;
+    const py = 24 + ((i * 23 + Math.floor(time * (7 + (i % 3)))) % Math.max(8, meta.floorY - 40));
+    ctx.fillStyle = i % 4 === 0 ? "rgba(180, 170, 150, 0.28)" : "rgba(120, 116, 108, 0.16)";
     ctx.fillRect(px, py, 1, i % 5 === 0 ? 2 : 1);
   }
-  // steam near the floor seam
-  for (let i = 0; i < 10; i++) {
-    const px = dx + 20 + ((i * 23 + Math.floor(time * 10)) % 180);
-    const py = h - 70 - ((Math.floor(time * 12) + i * 7) % 28);
+  for (let i = 0; i < 8; i++) {
+    const px = meta.left + 8 + ((i * 17 + Math.floor(time * 9)) % Math.max(20, meta.right - meta.left - 16));
+    const py = meta.floorY - 8 - ((Math.floor(time * 11) + i * 5) % 16);
     ctx.fillStyle = "rgba(160, 156, 148, 0.16)";
-    ctx.fillRect(px, py, 2, 3);
+    ctx.fillRect(px, py, 2, 2);
   }
 
-  ctx.fillStyle = "rgba(8, 10, 13, 0.28)";
-  ctx.fillRect(0, 0, w, 18);
-  ctx.fillRect(0, h - 12, w, 12);
+  ctx.fillStyle = "rgba(8, 10, 13, 0.22)";
+  ctx.fillRect(0, 0, w, 10);
+  ctx.fillRect(0, h - 8, w, 8);
 }

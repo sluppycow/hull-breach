@@ -22,7 +22,7 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #000;
+  background: #080A0D;
   color: var(--text);
   font-family: "Courier New", Courier, monospace;
   touch-action: none;
@@ -41,11 +41,9 @@ html, body {
 
 #view {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 844px;
-  height: 390px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   background: #080A0D;
