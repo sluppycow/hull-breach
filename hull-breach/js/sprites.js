@@ -21,15 +21,15 @@ export const PAL = {
 };
 
 export const SUIT_PAL = {
-  grey: { d: "#2c343c", m: "#46525c", l: "#62707c", h: "#84919c", s: "#1a2026", p: "#262e36", t: "#b8843a", b: "#222830", k: "#101418", led: "#c4923e", stripe: null },
-  orange: { d: "#5c4032", m: "#765444", l: "#90705a", h: "#a88870", s: "#34241c", p: "#443e32", t: "#8a4a28", b: "#2a1e18", k: "#140e0c", led: "#c4923e", stripe: "#8a4a28" },
-  hazmat: { d: "#565432", m: "#6e6c46", l: "#86845c", h: "#9e9c74", s: "#343220", p: "#3a3826", t: "#3a3a28", b: "#282618", k: "#12110c", led: "#c4923e", stripe: "#3a3a28" },
-  black: { d: "#1c2228", m: "#2c343c", l: "#404a54", h: "#5c6872", s: "#12161a", p: "#181e24", t: "#4aa8b4", b: "#161a1e", k: "#0b0d10", led: "#7a181e", stripe: null },
-  bio: { d: "#545c54", m: "#6c746a", l: "#848c80", h: "#9ca498", s: "#343a34", p: "#444c44", t: "#3a5a54", b: "#2c322c", k: "#141814", led: "#c4923e", stripe: "#3a5a54" },
+  grey: { d: "#5a574d", m: "#7d7869", l: "#9c9684", h: "#b7b09c", s: "#3f3c36", p: "#6e695c", t: "#b57a3a", b: "#2b2f36", k: "#2b2f36", led: "#c4923e", stripe: "#b57a3a" },
+  orange: { d: "#8a4e32", m: "#a86842", l: "#c48458", h: "#d8a070", s: "#5a3424", p: "#7a4630", t: "#d8a050", b: "#2b2f36", k: "#2b2f36", led: "#c4923e", stripe: "#d8a050" },
+  hazmat: { d: "#7a7438", m: "#948c48", l: "#b0a85c", h: "#c8c078", s: "#4a4628", p: "#6a6434", t: "#c4b45a", b: "#2b2f36", k: "#2b2f36", led: "#c4923e", stripe: "#c4b45a" },
+  black: { d: "#243044", m: "#314058", l: "#45566e", h: "#5c6e86", s: "#1a2434", p: "#2a384c", t: "#4aa8b4", b: "#1c2430", k: "#1c2430", led: "#7ec8c4", stripe: "#4aa8b4" },
+  bio: { d: "#6a7468", m: "#84907e", l: "#a0ac96", h: "#bcc6b0", s: "#454c44", p: "#5c6658", t: "#7aa090", b: "#2b2f36", k: "#2b2f36", led: "#c4923e", stripe: "#7aa090" },
 };
 
 export const VISOR_PAL = {
-  amber: "#c4923e",
+  amber: "#b57a3a",
   red: "#8a2428",
   nvg: "#4a8a52",
   gold: "#b8a050",
@@ -236,41 +236,6 @@ function solveIK(ax, ay, tx, ty, l1, l2, bend) {
   };
 }
 
-function rot(px, py, ang) {
-  const c = Math.cos(ang);
-  const s = Math.sin(ang);
-  return [px * c - py * s, px * s + py * c];
-}
-
-function stampRotated(dst, src, px, py, dx, dy, ang) {
-  const cos = Math.cos(ang);
-  const sin = Math.sin(ang);
-  const corners = [[-px, -py], [src.w - px, -py], [-px, src.h - py], [src.w - px, src.h - py]];
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const [lx, ly] of corners) {
-    const rx = dx + lx * cos - ly * sin;
-    const ry = dy + lx * sin + ly * cos;
-    minX = Math.min(minX, rx); minY = Math.min(minY, ry);
-    maxX = Math.max(maxX, rx); maxY = Math.max(maxY, ry);
-  }
-  minX = Math.floor(minX) - 1;
-  minY = Math.floor(minY) - 1;
-  maxX = Math.ceil(maxX) + 1;
-  maxY = Math.ceil(maxY) + 1;
-  for (let y = minY; y <= maxY; y++) {
-    for (let x = minX; x <= maxX; x++) {
-      const wx = x + 0.5 - dx;
-      const wy = y + 0.5 - dy;
-      const sx = Math.round(wx * cos + wy * sin + px);
-      const sy = Math.round(-wx * sin + wy * cos + py);
-      if (sx < 0 || sy < 0 || sx >= src.w || sy >= src.h) continue;
-      const i = (sy * src.w + sx) * 4;
-      if (src.data[i + 3] < 20) continue;
-      put(dst, x, y, [src.data[i], src.data[i + 1], src.data[i + 2]]);
-    }
-  }
-}
-
 const gunCache = new Map();
 function gunBuffer(id) {
   if (gunCache.has(id)) return gunCache.get(id);
@@ -278,9 +243,9 @@ function gunBuffer(id) {
   const w = len + 16;
   const h = 24;
   const buf = makeBuf(w, h);
-  const steel = ["#141a20", "#343e48", "#5c6a76", "#9aa6b0"];
-  const dark = ["#0c1014", "#1c242c", "#2c3640", "#46525c"];
-  const rust = ["#2c1e18", "#4a3428", "#6a4c3a", "#866450"];
+  const steel = ["#1c2026", "#383f4a", "#6c7684", "#8b95a2"];
+  const dark = ["#12151a", "#1c2026", "#2a3038", "#383f4a"];
+  const rust = ["#241c18", "#3a2c24", "#524038", "#6a5244"];
   const y = 10;
   const lightX = id === "pistol" ? 16 : Math.max(18, len - 6);
   if (id === "pistol") {
@@ -288,17 +253,17 @@ function gunBuffer(id) {
     poly(buf, [[6, y - 5], [13, y - 5], [13, y - 3], [6, y - 3]], dark);
     poly(buf, [[5, y + 2], [10, y + 2], [9, y + 9], [4, y + 9]], dark);
     poly(buf, [[17, y - 2], [22, y - 2], [23, y], [22, y + 2], [17, y + 2]], steel);
-    put(buf, 21, y - 1, "#c5d0d8");
-    put(buf, 12, y - 4, "#8a96a0");
+    put(buf, 21, y - 1, "#6c7684");
+    put(buf, 12, y - 4, "#6c7684");
     put(buf, 8, y, "#c9a05a");
   } else if (id === "shotgun") {
     poly(buf, [[1, y - 2], [9, y - 4], [11, y + 4], [1, y + 5]], rust);
     poly(buf, [[9, y - 3], [28, y - 3], [30, y + 1], [9, y + 2]], steel);
     poly(buf, [[12, y + 2], [26, y + 2], [25, y + 5], [13, y + 5]], rust);
     poly(buf, [[14, y + 5], [19, y + 5], [18, y + 10], [13, y + 10]], dark);
-    for (let i = 12; i < 26; i += 3) put(buf, i, y - 4, "#8b98a2");
+    for (let i = 12; i < 26; i += 3) put(buf, i, y - 4, "#6c7684");
     poly(buf, [[29, y - 2], [36, y - 2], [37, y], [36, y + 2], [29, y + 2]], steel);
-    put(buf, 35, y - 1, "#d5dee4");
+    put(buf, 35, y - 1, "#6c7684");
     put(buf, 20, y - 1, "#c9a05a");
   } else if (id === "smg") {
     poly(buf, [[1, y - 2], [8, y - 4], [10, y + 3], [2, y + 4]], dark);
@@ -307,29 +272,29 @@ function gunBuffer(id) {
     put(buf, 18, y - 5, "#7ec8c4");
     poly(buf, [[12, y + 2], [16, y + 2], [15, y + 9], [11, y + 9]], dark);
     poly(buf, [[23, y - 2], [28, y - 2], [29, y], [28, y + 2], [23, y + 2]], steel);
-    put(buf, 27, y - 1, "#e0c890");
-    put(buf, 16, y, "#93a0ab");
+    put(buf, 27, y - 1, "#6c7684");
+    put(buf, 16, y, "#6c7684");
   } else if (id === "rail") {
     poly(buf, [[1, y - 2], [9, y - 5], [11, y + 4], [2, y + 4]], dark);
     poly(buf, [[9, y - 3], [36, y - 3], [38, y + 1], [9, y + 2]], steel);
     poly(buf, [[14, y - 7], [32, y - 7], [32, y - 3], [14, y - 3]], ["#1c3038", "#345864", "#4e7884", "#86a8b2"]);
-    for (let i = 15; i < 32; i += 3) put(buf, i, y - 6, "#b7c8d0");
+    for (let i = 15; i < 32; i += 3) put(buf, i, y - 6, "#6c7684");
     poly(buf, [[16, y + 2], [21, y + 2], [20, y + 9], [15, y + 9]], dark);
     poly(buf, [[37, y - 2], [44, y - 2], [45, y], [44, y + 2], [37, y + 2]], steel);
-    put(buf, 43, y - 1, "#d5e4ea");
+    put(buf, 43, y - 1, "#6c7684");
     put(buf, 22, y, "#c9a05a");
   } else {
     poly(buf, [[1, y - 2], [8, y - 4], [10, y + 4], [1, y + 5]], dark);
     poly(buf, [[8, y - 3], [32, y - 3], [34, y + 1], [8, y + 2]], steel);
     poly(buf, [[12, y - 6], [28, y - 6], [28, y - 3], [12, y - 3]], dark);
-    for (let i = 13; i < 28; i += 2) put(buf, i, y - 5, "#a8b4be");
+    for (let i = 13; i < 28; i += 2) put(buf, i, y - 5, "#6c7684");
     poly(buf, [[18, y - 8], [24, y - 8], [24, y - 6], [18, y - 6]], dark);
-    put(buf, 22, y - 7, "#d7b56a");
+    put(buf, 22, y - 7, "#6c7684");
     poly(buf, [[14, y + 2], [19, y + 2], [18, y + 10], [13, y + 10]], dark);
     poly(buf, [[33, y - 2], [40, y - 2], [41, y], [40, y + 2], [33, y + 2]], steel);
-    put(buf, 39, y - 1, "#e4edf2");
-    put(buf, 24, y, "#c9a05a");
-    put(buf, 28, y - 1, "#8b98a2");
+    put(buf, 39, y - 1, "#8b95a2");
+    put(buf, 24, y, "#6c7684");
+    put(buf, 28, y - 1, "#6c7684");
   }
   // under-barrel tactical light
   poly(buf, [[lightX, y + 2], [lightX + 5, y + 2], [lightX + 5, y + 5], [lightX, y + 5]], dark);
@@ -477,62 +442,115 @@ export function drawGunIcon(canvas, gunId) {
   g.drawImage(gun.canvas, ox, oy, gun.buf.w * scale, gun.buf.h * scale);
 }
 
-const helmetCache = new Map();
-function helmetBuffer(pal, visor) {
-  const key = [pal.d, pal.m, pal.l, pal.h, pal.k, pal.s, visor].join(":");
-  const hit = helmetCache.get(key);
-  if (hit) return hit;
-  const buf = makeBuf(17, 14);
-  const ink = "#0b0d10";
-  const shell = pal.d;
-  const mid = pal.m;
-  const lit = pal.l;
-  const dark = pal.k;
-  const ear = pal.s;
-  // Angular EVA combat helmet: flat crown, hard rear, low brow, recessed visor, chin seal.
-  const rows = [
-    ".................",
-    "......########...",
-    ".....##########..",
-    "....##LLLLLLLL#..",
-    "....##EELLLBBBB#.",
-    "....##EEHrrVVVV#.",
-    "....##EEHrrVVVV#.",
-    "....##HHHrrCCCC#.",
-    ".....##HrrCCCC#..",
-    "......#rnnnn##...",
-    ".......######....",
-    "........####.....",
-  ];
-  const paint = {
-    "#": ink,
-    H: shell,
-    L: mid,
-    B: lit,
-    V: "#07090c",
-    C: dark,
-    E: ear,
-    n: mid,
-    r: "#0b0d10",
+const FUR = {
+  d: "#5c564c",
+  m: "#8f8776",
+  l: "#b6ad99",
+  h: "#cfc6b2",
+  tip: "#2c2926",
+  ear: "#6e5c54",
+};
+
+function survivorHeadAnchor(neckX, neckY, pitch) {
+  return {
+    hx: Math.round(neckX + 1 + pitch * 0.7),
+    hy: Math.round(neckY - 8 + pitch * 2.0),
   };
-  for (let y = 0; y < rows.length; y++) {
-    for (let x = 0; x < 17; x++) {
-      const ch = rows[y][x];
-      if (ch === ".") continue;
-      put(buf, x, y + 1, paint[ch] || shell);
-    }
-  }
-  // brow shelf, visor glint, respirator vents, comms rivet
-  put(buf, 12, 4, lit);
-  put(buf, 14, 5, visor);
-  put(buf, 13, 6, "#12161a");
-  put(buf, 11, 8, pal.s);
-  put(buf, 13, 8, pal.s);
-  put(buf, 6, 5, pal.m);
-  put(buf, 7, 6, pal.d);
-  put(buf, 9, 3, lit);
-  helmetCache.set(key, buf);
-  return buf;
+}
+
+function stampEar(buf, cells) {
+  for (const [x, y, col] of cells) put(buf, x, y, col);
+}
+
+function drawSurvivorEars(buf, pal, neckX, neckY, pitch) {
+  const { hx, hy } = survivorHeadAnchor(neckX, neckY, pitch);
+  // Drawn after the outline pass so the thin swept tips keep their fur.
+  stampEar(buf, [
+    [hx - 15, hy - 18, FUR.tip], [hx - 14, hy - 18, FUR.d],
+    [hx - 16, hy - 17, FUR.d], [hx - 15, hy - 17, FUR.tip], [hx - 14, hy - 17, FUR.m], [hx - 13, hy - 17, FUR.l],
+    [hx - 15, hy - 16, FUR.d], [hx - 14, hy - 16, FUR.m], [hx - 13, hy - 16, FUR.l], [hx - 12, hy - 16, FUR.h],
+    [hx - 14, hy - 15, FUR.d], [hx - 13, hy - 15, FUR.m], [hx - 12, hy - 15, FUR.l], [hx - 11, hy - 15, FUR.m],
+    [hx - 13, hy - 14, FUR.d], [hx - 12, hy - 14, FUR.ear], [hx - 11, hy - 14, FUR.l], [hx - 10, hy - 14, FUR.m],
+    [hx - 12, hy - 13, FUR.d], [hx - 11, hy - 13, FUR.ear], [hx - 10, hy - 13, FUR.l], [hx - 9, hy - 13, FUR.m],
+    [hx - 11, hy - 12, FUR.d], [hx - 10, hy - 12, FUR.m], [hx - 9, hy - 12, FUR.l], [hx - 8, hy - 12, FUR.h],
+    [hx - 10, hy - 11, FUR.d], [hx - 9, hy - 11, FUR.m], [hx - 8, hy - 11, FUR.l], [hx - 7, hy - 11, FUR.m],
+    [hx - 9, hy - 10, FUR.d], [hx - 8, hy - 10, FUR.m], [hx - 7, hy - 10, FUR.l], [hx - 6, hy - 10, FUR.m],
+    [hx - 8, hy - 9, FUR.d], [hx - 7, hy - 9, FUR.m], [hx - 6, hy - 9, FUR.l], [hx - 5, hy - 9, FUR.m],
+    [hx - 7, hy - 8, FUR.d], [hx - 6, hy - 8, FUR.m], [hx - 5, hy - 8, FUR.l], [hx - 4, hy - 8, FUR.d],
+    [hx - 6, hy - 7, FUR.d], [hx - 5, hy - 7, FUR.m], [hx - 4, hy - 7, FUR.l], [hx - 3, hy - 7, FUR.m],
+    [hx - 5, hy - 6, FUR.d], [hx - 4, hy - 6, FUR.m], [hx - 3, hy - 6, FUR.l],
+    [hx - 4, hy - 5, FUR.m], [hx - 3, hy - 5, FUR.l],
+  ]);
+  stampEar(buf, [
+    [hx - 7, hy - 19, FUR.tip], [hx - 6, hy - 19, FUR.d],
+    [hx - 8, hy - 18, FUR.d], [hx - 7, hy - 18, FUR.tip], [hx - 6, hy - 18, FUR.m], [hx - 5, hy - 18, FUR.l],
+    [hx - 7, hy - 17, FUR.d], [hx - 6, hy - 17, FUR.m], [hx - 5, hy - 17, FUR.l], [hx - 4, hy - 17, FUR.h],
+    [hx - 6, hy - 16, FUR.d], [hx - 5, hy - 16, FUR.m], [hx - 4, hy - 16, FUR.l], [hx - 3, hy - 16, FUR.m],
+    [hx - 5, hy - 15, FUR.d], [hx - 4, hy - 15, FUR.ear], [hx - 3, hy - 15, FUR.l], [hx - 2, hy - 15, FUR.m],
+    [hx - 4, hy - 14, FUR.d], [hx - 3, hy - 14, FUR.ear], [hx - 2, hy - 14, FUR.l], [hx - 1, hy - 14, FUR.m],
+    [hx - 3, hy - 13, FUR.d], [hx - 2, hy - 13, FUR.m], [hx - 1, hy - 13, FUR.l], [hx, hy - 13, FUR.h],
+    [hx - 2, hy - 12, FUR.d], [hx - 1, hy - 12, FUR.m], [hx, hy - 12, FUR.l], [hx + 1, hy - 12, FUR.m],
+    [hx - 1, hy - 11, FUR.d], [hx, hy - 11, FUR.m], [hx + 1, hy - 11, FUR.l], [hx + 2, hy - 11, FUR.m],
+    [hx, hy - 10, FUR.d], [hx + 1, hy - 10, FUR.m], [hx + 2, hy - 10, FUR.l], [hx + 3, hy - 10, FUR.d],
+    [hx + 1, hy - 9, FUR.d], [hx + 2, hy - 9, FUR.m], [hx + 3, hy - 9, FUR.l], [hx + 4, hy - 9, FUR.m],
+    [hx + 2, hy - 8, FUR.d], [hx + 3, hy - 8, FUR.m], [hx + 4, hy - 8, FUR.l],
+    [hx + 3, hy - 7, FUR.m], [hx + 4, hy - 7, FUR.l],
+    [hx + 3, hy - 6, FUR.m],
+  ]);
+  // armored ear cutouts and a short comms strap
+  box(buf, hx - 7, hy - 6, 5, 1, pal.k);
+  box(buf, hx + 1, hy - 7, 4, 1, pal.k);
+  put(buf, hx - 4, hy - 7, "#8b95a2");
+  put(buf, hx - 3, hy - 6, "#6c7684");
+}
+
+function drawSurvivorHead(buf, pal, visor, neckX, neckY, pitch) {
+  const { hx, hy } = survivorHeadAnchor(neckX, neckY, pitch);
+  const fur = [FUR.d, FUR.m, FUR.l, FUR.h];
+
+  // furred skull and cheek, seated down onto the collar
+  ellipse(buf, hx, hy + 1, 6.6, 5.8, fur);
+  box(buf, hx - 5, hy + 1, 8, 5, FUR.m);
+  box(buf, hx - 4, hy + 2, 6, 3, FUR.l);
+  put(buf, hx - 5, hy + 3, FUR.d);
+
+  // subtle side-profile muzzle
+  poly(buf, [
+    [hx + 2, hy],
+    [hx + 7, hy],
+    [hx + 11, hy + 1],
+    [hx + 12, hy + 3],
+    [hx + 9, hy + 5],
+    [hx + 3, hy + 5],
+    [hx + 2, hy + 3],
+  ], fur);
+  box(buf, hx + 4, hy + 1, 5, 2, FUR.l);
+  box(buf, hx + 10, hy + 2, 2, 2, FUR.d);
+  put(buf, hx + 11, hy + 2, FUR.tip);
+  put(buf, hx + 8, hy + 4, FUR.d);
+  put(buf, hx + 6, hy + 4, FUR.m);
+
+  // sleek half-helmet over the crown, with ear cutouts and a comms strap
+  box(buf, hx - 7, hy - 6, 12, 5, pal.k);
+  box(buf, hx - 6, hy - 6, 10, 3, "#2b2f36");
+  box(buf, hx - 5, hy - 5, 7, 1, "#383f4a");
+  put(buf, hx - 6, hy - 4, "#6c7684");
+  box(buf, hx - 8, hy - 4, 4, 1, pal.k);
+  put(buf, hx - 5, hy - 5, "#8b95a2");
+  box(buf, hx - 2, hy - 2, 9, 3, "#12151a");
+  box(buf, hx - 1, hy - 1, 7, 2, visor);
+  put(buf, hx + 4, hy - 1, "#efe2b8");
+  put(buf, hx + 1, hy, "#1c2026");
+  put(buf, hx + 5, hy, visor);
+
+  // chin seal planted on the padded collar ring
+  box(buf, hx - 5, hy + 4, 10, 3, pal.k);
+  box(buf, hx - 4, hy + 5, 8, 2, pal.d);
+  box(buf, hx - 3, hy + 5, 5, 1, pal.m);
+  box(buf, neckX - 6, neckY - 1, 12, 6, pal.k);
+  box(buf, neckX - 5, neckY, 10, 4, pal.d);
+  box(buf, neckX - 4, neckY + 1, 8, 2, pal.m);
+  put(buf, neckX + 2, neckY + 1, pal.l);
 }
 
 function drawSpecialist(p, cosmetics, time) {
@@ -550,27 +568,27 @@ function drawSpecialist(p, cosmetics, time) {
   if (dead) pitch = 0.85 * crumple;
   const tuck = Math.max(0, Math.min(0.78, p.gunTuck || 0));
 
-  const buf = makeBuf(156, 108);
-  const ox = 52;
-  const feet = 100;
-  const suit = [pal.k, pal.s, pal.d, pal.m];
-  const rearSuit = [pal.k, pal.k, pal.s, pal.d];
-  const bob = moving ? Math.abs(Math.sin(phase)) * 1.1 : Math.sin(time * 2.2) * 0.3;
-  const lean = 2.4 + pitch * 3.6 + (moving ? Math.sin(phase) * 0.45 : 0) + (p.recoil || 0) * 0.35 - tuck * 1.4;
-  const hipY = feet - (crouch ? 17 : 22) + bob + crumple * 12;
-  const chestY = hipY - (crouch ? 12 : 16) + crumple * 8 + pitch * 1.8;
-  const hipX = ox + lean * 0.18;
+  const buf = makeBuf(188, 128);
+  const ox = 72;
+  const feet = 118;
+  const suit = [pal.s, pal.d, pal.m, pal.l];
+  const rearSuit = [pal.k, pal.s, pal.d, pal.m];
+  const bob = moving ? Math.abs(Math.sin(phase)) * 1.0 : Math.sin(time * 2.2) * 0.25;
+  const lean = 2.2 + pitch * 3.2 + (moving ? Math.sin(phase) * 0.4 : 0) + (p.recoil || 0) * 0.3 - tuck * 1.2;
+  const hipY = feet - (crouch ? 20 : 30) + bob + crumple * 12;
+  const chestY = hipY - (crouch ? 13 : 16) + crumple * 8 + pitch * 1.6;
+  const hipX = ox + lean * 0.16;
   const chestX = ox + lean;
 
-  const stride = moving ? (limp ? 4 : 6) : 0;
+  const stride = moving ? (limp ? 3.5 : 5.5) : 0;
   const backpedal = !!p.backpedal;
   function foot(ph, planted) {
     const swing = moving ? Math.sin(ph) * stride * (backpedal ? -1 : 1) : 0;
-    const lift = moving ? Math.max(0, Math.sin(ph)) * (limp && planted < 0 ? 1.2 : 2.4) : 0;
+    const lift = moving ? Math.max(0, Math.sin(ph)) * (limp && planted < 0 ? 1.1 : 2.2) : 0;
     return { x: hipX + planted + swing, y: feet - lift };
   }
   const farFoot = foot(phase + Math.PI, crouch ? -6 : -8);
-  const nearFoot = foot(phase, crouch ? 8 : 11);
+  const nearFoot = foot(phase, crouch ? 8 : 10);
   if (crouch && !dead) {
     farFoot.y = feet;
     nearFoot.y = feet;
@@ -579,84 +597,107 @@ function drawSpecialist(p, cosmetics, time) {
     farFoot.x = ox - 12; farFoot.y = feet;
     nearFoot.x = ox + 14; nearFoot.y = feet;
   }
-  const thigh = crouch ? 12 : 13;
-  const shin = crouch ? 12 : 13;
-  const farKnee = solveIK(hipX - 2, hipY + 1, farFoot.x, farFoot.y - 4, thigh, shin, 1);
-  const nearKnee = solveIK(hipX + 2, hipY + 1, nearFoot.x, nearFoot.y - 4, thigh, shin, -1);
+  const thigh = crouch ? 12 : 15;
+  const shin = crouch ? 12 : 14;
+  // Both knees break forward, in the facing direction.
+  const farKnee = solveIK(hipX - 2, hipY + 1, farFoot.x, farFoot.y - 5, thigh, shin, -1);
+  const nearKnee = solveIK(hipX + 3, hipY + 1, nearFoot.x, nearFoot.y - 5, thigh, shin, -1);
+  farKnee.x = Math.max(farKnee.x, hipX - 1);
+  nearKnee.x = Math.max(nearKnee.x, hipX + 7);
 
   function bootAt(foot, near) {
     const x = Math.round(foot.x);
     const y = Math.round(foot.y);
-    box(buf, x - 5, y - 6, near ? 12 : 11, 5, pal.b);
-    box(buf, x - 4, y - 7, near ? 8 : 7, 2, pal.d);
-    box(buf, x - 6, y - 1, near ? 14 : 13, 1, "#0b0d10");
-    box(buf, x - 4, y - 3, near ? 9 : 8, 1, pal.k);
-    put(buf, x + (near ? 6 : 5), y - 4, pal.l);
-    put(buf, x + (near ? 5 : 4), y - 5, pal.m);
-    put(buf, x - 3, y - 2, pal.s);
+    box(buf, x - 5, y - 7, near ? 11 : 10, 6, pal.b);
+    box(buf, x - 4, y - 8, near ? 8 : 7, 2, pal.k);
+    box(buf, x - 6, y - 1, near ? 13 : 12, 1, "#12151a");
+    box(buf, x - 3, y - 4, near ? 8 : 7, 1, "#1c2026");
+    put(buf, x + (near ? 5 : 4), y - 5, "#4a5160");
+    put(buf, x + (near ? 4 : 3), y - 6, pal.m);
   }
   function kneePad(knee, near) {
     const x = Math.round(knee.x);
     const y = Math.round(knee.y);
-    box(buf, x - 3, y - 2, near ? 7 : 6, 5, "#0b0d10");
-    box(buf, x - 2, y - 1, near ? 5 : 4, 3, pal.l);
-    put(buf, x, y - 1, pal.h);
-    put(buf, x + 1, y, pal.m);
+    box(buf, x - 3, y - 3, near ? 8 : 7, 6, pal.k);
+    box(buf, x - 2, y - 2, near ? 6 : 5, 4, pal.d);
+    put(buf, x + 1, y - 1, pal.l);
+    put(buf, x, y, pal.m);
   }
-  function thighPlate(hip, knee, near) {
-    const x = Math.round((hip.x + knee.x) * 0.5);
-    const y = Math.round((hip.y + knee.y) * 0.5);
-    box(buf, x - 3, y - 2, near ? 7 : 6, 5, pal.d);
-    box(buf, x - 2, y - 1, near ? 4 : 3, 2, pal.m);
-    put(buf, x + 1, y, pal.l);
+  function trouser(hip, knee, foot, near) {
+    capsule(buf, hip.x, hip.y, knee.x, knee.y, near ? 4.4 : 4.0, near ? suit : rearSuit);
+    capsule(buf, knee.x, knee.y, foot.x, foot.y - 5, near ? 3.8 : 3.5, near ? suit : rearSuit);
+    const tx = Math.round((hip.x + knee.x) * 0.5);
+    const ty = Math.round((hip.y + knee.y) * 0.5);
+    box(buf, tx - 3, ty - 2, near ? 7 : 6, 6, pal.d);
+    box(buf, tx - 2, ty - 1, near ? 4 : 3, 3, pal.m);
+    put(buf, tx + 1, ty, pal.l);
+    const cx = Math.round((knee.x + foot.x) * 0.5);
+    const cy = Math.round((knee.y + foot.y) * 0.5);
+    box(buf, cx - 2, cy - 1, near ? 6 : 5, 5, pal.d);
+    put(buf, cx, cy + 1, pal.s);
   }
 
-  capsule(buf, hipX - 2, hipY + 1, farKnee.x, farKnee.y, 3.15, rearSuit);
-  capsule(buf, farKnee.x, farKnee.y, farFoot.x, farFoot.y - 4, 2.7, rearSuit);
-  thighPlate({ x: hipX - 2, y: hipY + 1 }, farKnee, false);
+  trouser({ x: hipX - 2, y: hipY + 1 }, farKnee, farFoot, false);
   bootAt(farFoot, false);
 
-  box(buf, chestX - 13, chestY + 2, 6, 13, pal.k);
-  box(buf, chestX - 12, chestY + 3, 4, 11, pal.p);
-  put(buf, Math.round(chestX - 10), Math.round(chestY + 5), pal.l);
-  put(buf, Math.round(chestX - 10), Math.round(chestY + 8), pal.s);
-  put(buf, Math.round(chestX - 10), Math.round(chestY + 11), (time % 2.4) < 0.16 ? "#efe2b8" : pal.led);
+  // furred tail emerging below the belt, swaying with gait and balance
+  const sway = Math.sin(time * 2.3 + phase * 0.8) * (moving ? 3.4 : 1.8) + (crouch ? 2.2 : 0) + pitch * 0.8;
+  const tailFur = [FUR.d, FUR.m, FUR.l, FUR.h];
+  capsule(buf, hipX - 5, hipY + 3, hipX - 14, hipY + 7 + sway * 0.3, 3.1, tailFur);
+  capsule(buf, hipX - 14, hipY + 7 + sway * 0.3, hipX - 23, hipY + 2 + sway * 0.7, 2.6, tailFur);
+  capsule(buf, hipX - 23, hipY + 2 + sway * 0.7, hipX - 29, hipY - 2 + sway, 2.0, tailFur);
+  put(buf, Math.round(hipX - 29), Math.round(hipY - 2 + sway), FUR.tip);
+  put(buf, Math.round(hipX - 28), Math.round(hipY - 3 + sway), FUR.tip);
+  put(buf, Math.round(hipX - 27), Math.round(hipY - 1 + sway), FUR.d);
+  put(buf, Math.round(hipX - 18), Math.round(hipY + 4 + sway * 0.45), FUR.h);
+  put(buf, Math.round(hipX - 12), Math.round(hipY + 6 + sway * 0.25), FUR.l);
 
-  capsule(buf, hipX + 2, hipY + 1, nearKnee.x, nearKnee.y, 3.35, suit);
-  capsule(buf, nearKnee.x, nearKnee.y, nearFoot.x, nearFoot.y - 4, 2.85, suit);
-  thighPlate({ x: hipX + 2, y: hipY + 1 }, nearKnee, true);
+  // weathered survival pack, seated on the back with straps
+  box(buf, chestX - 16, chestY + 1, 9, 16, pal.k);
+  box(buf, chestX - 15, chestY + 2, 7, 14, pal.p);
+  box(buf, chestX - 14, chestY + 3, 5, 3, pal.d);
+  box(buf, chestX - 14, chestY + 8, 5, 2, pal.s);
+  put(buf, Math.round(chestX - 12), Math.round(chestY + 5), pal.l);
+  put(buf, Math.round(chestX - 12), Math.round(chestY + 12), (time % 2.4) < 0.16 ? "#efe2b8" : pal.led);
+  capsule(buf, chestX - 12, chestY + 3, chestX - 4, chestY + 5, 0.7, [pal.k, pal.k, pal.s, pal.d]);
+  capsule(buf, chestX - 13, chestY + 14, chestX - 3, hipY - 1, 0.7, [pal.k, pal.k, pal.s, pal.d]);
+
+  trouser({ x: hipX + 3, y: hipY + 1 }, nearKnee, nearFoot, true);
   bootAt(nearFoot, true);
 
-  // filled armored waist, belt line, and hips — no gap under the carrier
-  box(buf, chestX - 6, chestY + 7, 13, Math.max(8, Math.round(hipY - chestY - 2)), pal.s);
-  box(buf, chestX - 5, chestY + 8, 11, Math.max(6, Math.round(hipY - chestY - 4)), pal.d);
-  box(buf, hipX - 7, hipY - 2, 15, 7, pal.m);
-  box(buf, hipX - 6, hipY - 1, 13, 4, pal.d);
-  put(buf, Math.round(hipX - 4), Math.round(hipY + 2), pal.s);
-  put(buf, Math.round(hipX + 4), Math.round(hipY + 3), pal.k);
+  // chunky EVA jacket, plate carrier, and filled hips
+  box(buf, chestX - 7, chestY + 2, 15, Math.max(10, Math.round(hipY - chestY + 1)), pal.d);
+  box(buf, chestX - 6, chestY + 3, 13, Math.max(8, Math.round(hipY - chestY - 1)), pal.m);
+  box(buf, hipX - 8, hipY - 3, 17, 8, pal.d);
+  box(buf, hipX - 7, hipY - 2, 15, 5, pal.m);
+  put(buf, Math.round(hipX - 5), Math.round(hipY + 2), pal.s);
+  put(buf, Math.round(hipX + 5), Math.round(hipY + 3), pal.k);
 
   const neckX = chestX + 1;
-  const neckY = chestY - 2 + pitch * 0.6;
-  box(buf, neckX - 2, neckY + 2, 5, 4, pal.s);
-  box(buf, neckX - 1, neckY + 3, 3, 2, pal.d);
+  const neckY = chestY - 1 + pitch * 0.35;
+  // padded collar ring the head and chin seal sit on
+  box(buf, neckX - 6, neckY - 2, 12, 7, pal.k);
+  box(buf, neckX - 5, neckY - 1, 10, 5, pal.d);
+  box(buf, neckX - 4, neckY, 8, 3, pal.m);
+  put(buf, Math.round(neckX + 2), Math.round(neckY + 1), pal.l);
 
   const shoulderX = chestX + 5;
-  const shoulderY = chestY + 5 + pitch * 2.4;
+  const shoulderY = chestY + 6 + pitch * 2.2;
   const kick = (p.recoil || 0) * 0.9;
   const gripDist = (8.5 - kick) * (1 - tuck * 0.58);
   const guardDist = ((p.gun === "pistol" ? 13 : 17) - kick) * (1 - tuck * 0.64);
   const handX = shoulderX + Math.cos(pitch) * gripDist;
-  const handY = shoulderY + Math.sin(pitch) * gripDist + 1.5 + (dead ? crumple * 10 : 0);
+  const handY = shoulderY + Math.sin(pitch) * gripDist + 2.4 + (dead ? crumple * 10 : 0);
   const supportX = shoulderX + Math.cos(pitch) * guardDist;
-  const supportY = shoulderY + Math.sin(pitch) * guardDist + 3.2 + (dead ? crumple * 10 : 0);
+  const supportY = shoulderY + Math.sin(pitch) * guardDist + 3.8 + (dead ? crumple * 10 : 0);
   const rearElbow = solveIK(shoulderX - 4, shoulderY + 3, handX, handY, 8, 8, 1);
   const frontElbow = solveIK(shoulderX + 2, shoulderY + 2, supportX, supportY + 1, 9, 9, -1);
-  capsule(buf, shoulderX - 4, shoulderY + 3, rearElbow.x, rearElbow.y, 2.15, rearSuit);
-  capsule(buf, rearElbow.x, rearElbow.y, handX, handY, 1.9, rearSuit);
-  capsule(buf, shoulderX + 2, shoulderY + 2, frontElbow.x, frontElbow.y, 2.2, suit);
-  capsule(buf, frontElbow.x, frontElbow.y, supportX, supportY, 1.95, suit);
-  box(buf, handX - 2, handY - 1, 4, 3, pal.d);
-  box(buf, supportX - 2, supportY - 1, 4, 3, pal.m);
+  capsule(buf, shoulderX - 5, shoulderY + 4, rearElbow.x, rearElbow.y + 1, 3.4, rearSuit);
+  capsule(buf, rearElbow.x, rearElbow.y + 1, handX, handY + 1, 3.1, rearSuit);
+  capsule(buf, shoulderX + 1, shoulderY + 3, frontElbow.x, frontElbow.y + 1, 3.6, suit);
+  capsule(buf, frontElbow.x, frontElbow.y + 1, supportX, supportY + 1, 3.2, suit);
+  box(buf, handX - 2, handY - 1, 5, 4, pal.d);
+  box(buf, supportX - 2, supportY - 1, 5, 4, pal.m);
 
   outline(buf);
   bootAt(farFoot, false);
@@ -665,46 +706,51 @@ function drawSpecialist(p, cosmetics, time) {
   kneePad(nearKnee, true);
 
   const plateTop = Math.round(chestY + 1);
-  const plateBot = Math.round(hipY - 2);
-  box(buf, chestX - 5, plateTop, 11, 1, "#0b0d10");
-  box(buf, chestX - 6, plateTop + 1, 1, Math.max(4, plateBot - plateTop - 1), "#0b0d10");
-  box(buf, chestX + 6, plateTop + 1, 1, Math.max(4, plateBot - plateTop - 1), "#0b0d10");
-  box(buf, chestX - 5, plateTop + 1, 11, Math.max(6, plateBot - plateTop - 1), pal.m);
-  box(buf, chestX - 4, plateTop + 1, 6, 2, pal.l);
-  put(buf, Math.round(chestX + 3), plateTop + 2, pal.h);
-  put(buf, Math.round(chestX - 3), plateTop + 2, pal.h);
-  box(buf, chestX - 5, plateTop + 4, 11, 1, pal.d);
-  box(buf, chestX - 4, plateTop + 6, 4, 4, pal.s);
-  box(buf, chestX + 1, plateTop + 6, 4, 4, pal.s);
-  put(buf, Math.round(chestX - 2), plateTop + 7, pal.d);
-  put(buf, Math.round(chestX + 3), plateTop + 7, pal.d);
-  box(buf, chestX - 4, plateBot, 9, 1, "#0b0d10");
-  if (pal.stripe) box(buf, chestX - 3, plateTop + 4, 7, 1, pal.stripe);
+  const plateBot = Math.round(hipY - 3);
+  box(buf, chestX - 6, plateTop, 13, 1, pal.k);
+  box(buf, chestX - 7, plateTop + 1, 1, Math.max(5, plateBot - plateTop - 1), pal.k);
+  box(buf, chestX + 7, plateTop + 1, 1, Math.max(5, plateBot - plateTop - 1), pal.k);
+  box(buf, chestX - 6, plateTop + 1, 13, Math.max(7, plateBot - plateTop - 1), pal.m);
+  box(buf, chestX - 5, plateTop + 1, 7, 2, pal.l);
+  put(buf, Math.round(chestX + 4), plateTop + 2, pal.h);
+  put(buf, Math.round(chestX - 4), plateTop + 2, pal.h);
+  box(buf, chestX - 6, plateTop + 4, 13, 1, pal.k);
+  box(buf, chestX - 5, plateTop + 6, 5, 4, pal.d);
+  box(buf, chestX + 1, plateTop + 6, 5, 4, pal.d);
+  put(buf, Math.round(chestX - 3), plateTop + 7, pal.s);
+  put(buf, Math.round(chestX + 3), plateTop + 7, pal.s);
+  box(buf, chestX - 2, plateTop + 5, 5, 1, pal.k);
+  box(buf, chestX - 5, plateBot, 11, 1, pal.k);
+  if (pal.stripe) box(buf, chestX - 4, plateTop + 4, 9, 1, pal.stripe);
+  put(buf, Math.round(chestX + 4), plateTop + 9, (time % 2.4) < 0.18 ? "#efe2b8" : pal.led);
   if (p.hp < p.maxHp * 0.5) {
-    put(buf, Math.round(chestX + 4), plateTop + 8, PAL.blood);
-    put(buf, Math.round(chestX + 4), plateTop + 10, PAL.bloodDeep);
+    put(buf, Math.round(chestX + 5), plateTop + 8, PAL.blood);
+    put(buf, Math.round(chestX + 5), plateTop + 10, PAL.bloodDeep);
   }
 
-  box(buf, hipX - 6, hipY - 1, 13, 3, pal.k);
-  box(buf, hipX - 5, hipY - 1, 11, 1, pal.d);
+  box(buf, hipX - 7, hipY - 1, 15, 3, pal.k);
+  box(buf, hipX - 6, hipY - 1, 13, 1, pal.d);
   put(buf, Math.round(hipX), Math.round(hipY), pal.h);
-  box(buf, hipX + 4, hipY + 1, 4, 4, pal.m);
-  box(buf, hipX - 8, hipY + 1, 4, 4, pal.d);
-  put(buf, Math.round(hipX + 5), Math.round(hipY + 2), pal.l);
-  put(buf, Math.round(hipX - 6), Math.round(hipY + 2), pal.m);
+  box(buf, hipX + 5, hipY + 1, 4, 5, pal.d);
+  box(buf, hipX - 9, hipY + 1, 4, 5, pal.s);
+  put(buf, Math.round(hipX + 6), Math.round(hipY + 3), pal.l);
+  put(buf, Math.round(hipX - 7), Math.round(hipY + 3), pal.m);
 
-  box(buf, chestX - 9, chestY + 1, 5, 4, "#0b0d10");
-  box(buf, chestX - 8, chestY + 1, 4, 3, pal.l);
-  put(buf, Math.round(chestX - 7), Math.round(chestY + 1), pal.h);
-  box(buf, chestX + 4, chestY, 6, 4, "#0b0d10");
-  box(buf, chestX + 4, chestY + 1, 5, 3, pal.l);
+  box(buf, chestX - 10, chestY + 1, 6, 5, pal.k);
+  box(buf, chestX - 9, chestY + 1, 5, 4, pal.l);
+  put(buf, Math.round(chestX - 8), Math.round(chestY + 1), pal.h);
+  if (pal.stripe) box(buf, chestX - 9, chestY + 3, 5, 1, pal.stripe);
+  box(buf, chestX + 4, chestY, 7, 5, pal.k);
+  box(buf, chestX + 4, chestY + 1, 6, 3, pal.l);
   put(buf, Math.round(chestX + 6), Math.round(chestY + 1), pal.h);
-  put(buf, Math.round(chestX + 8), Math.round(chestY + 2), pal.d);
+  if (pal.stripe) box(buf, chestX + 5, chestY + 3, 5, 1, pal.stripe);
 
-  const helmX = neckX + 1 + pitch * 1.6;
-  const helmY = neckY - 6 + pitch * 5.4;
-  stampRotated(buf, helmetBuffer(pal, visor), 8, 7, helmX, helmY, 0);
-  return { canvas: bufCanvas(buf), ox, oy: feet, pitch, handX, handY, supportX, supportY };
+  drawSurvivorHead(buf, pal, visor, neckX, neckY, pitch);
+  outline(buf);
+  drawSurvivorEars(buf, pal, neckX, neckY, pitch);
+  return {
+    canvas: bufCanvas(buf), ox, oy: feet, pitch, handX, handY, supportX, supportY,
+  };
 }
 
 const poseCache = new Map();
@@ -720,9 +766,10 @@ function cachedPose(key, build) {
 export function drawPlayer(ctx, p, cosmetics, time) {
   const face = p.face || 1;
   const pitchKey = Math.round(localPitch(p.aim || 0, face) * 28);
-  const walkKey = p.moving ? Math.round((((p.walk || 0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) * 3) : 0;
+  const walkKey = p.moving ? Math.round((((p.walk || 0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) * 6) : 0;
+  const swayKey = Math.round(Math.sin(time * 2.3 + (p.walk || 0) * 0.8) * 2);
   const led = (time % 2.4) < 0.16 ? 1 : 0;
-  const key = ["p10", cosmetics.suit, cosmetics.visor, p.gun || "pistol", pitchKey, walkKey, p.crouch ? 1 : 0, p.moving ? 1 : 0, p.backpedal ? 1 : 0, p.hp < p.maxHp * 0.38 ? 1 : 0, p.hp < p.maxHp * 0.5 ? 1 : 0, Math.round((p.recoil || 0) * 2), Math.round((p.crumple || 0) * 6), Math.round((p.gunTuck || 0) * 8), led].join(":");
+  const key = ["p17", cosmetics.suit, cosmetics.visor, p.gun || "pistol", pitchKey, walkKey, swayKey, p.crouch ? 1 : 0, p.moving ? 1 : 0, p.backpedal ? 1 : 0, p.hp < p.maxHp * 0.38 ? 1 : 0, p.hp < p.maxHp * 0.5 ? 1 : 0, Math.round((p.recoil || 0) * 2), Math.round((p.crumple || 0) * 6), Math.round((p.gunTuck || 0) * 8), led].join(":");
   const built = cachedPose(key, () => drawSpecialist(p, cosmetics, time));
   const dx = Math.round(p.x) - (face > 0 ? built.ox : built.canvas.width - built.ox);
   const dy = Math.round(p.y) - built.oy;
@@ -1295,8 +1342,8 @@ export function drawSuitIcon(canvas, suitId, visorId) {
   g.fillStyle = "#12161A";
   g.fillRect(0, 0, canvas.width, canvas.height);
   g.save();
-  g.translate(Math.floor(canvas.width / 2), canvas.height - 4);
-  g.scale(1.15, 1.15);
+  g.translate(Math.floor(canvas.width / 2) - 2, canvas.height - 3);
+  g.scale(0.86, 0.86);
   drawPlayer(g, {
     x: 0, y: 0, face: 1, aim: -0.06, walk: 0.4, moving: false,
     hp: 100, maxHp: 100, recoil: 0, gun: "carbine", lamp: true, crouch: false,

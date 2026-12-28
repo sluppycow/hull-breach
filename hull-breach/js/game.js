@@ -226,6 +226,7 @@ export function createGame(canvas, audio, getSave, persist) {
     light.height = VIEW_H;
     ctx.imageSmoothingEnabled = false;
     lctx.imageSmoothingEnabled = false;
+    grain = null;
     zoom = viewZoom();
   }
   function reloadScale() { return 1 - save().upgrades.handling * 0.12; }
@@ -1313,7 +1314,8 @@ export function createGame(canvas, audio, getSave, persist) {
     const sx = (wx) => (wx - cam.x) * z;
     const sy = (wy) => (wy - cam.y) * z;
     const c = lampOrigin();
-    punchLight(sx(player.x), sy(player.y - 28), 22 * z, 0.16);
+    punchLight(sx(player.x), sy(player.y - 32), 44 * z, 0.8);
+    punchLight(sx(player.x + player.face * 4), sy(player.y - 54), 20 * z, 0.5);
 
     for (const L of map.lights) {
       const flick = lightFlicker > 0 ? (Math.random() > 0.45 ? 0.12 : 1) : 0.45 + 0.55 * Math.abs(Math.sin(time * 1.4 + L.phase));
@@ -1350,21 +1352,24 @@ export function createGame(canvas, audio, getSave, persist) {
     }
 
     if (!fullLight) {
-      if (!grain || grain.width !== 64) {
+      if (!grain || grain.width !== VIEW_W || grain.height !== VIEW_H) {
         grain = document.createElement("canvas");
-        grain.width = 64;
-        grain.height = 64;
+        grain.width = VIEW_W;
+        grain.height = VIEW_H;
         const gg = grain.getContext("2d");
-        const img = gg.createImageData(64, 64);
-        const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-        for (let y = 0; y < 64; y++) {
-          for (let x = 0; x < 64; x++) {
-            const i = (y * 64 + x) * 4;
-            const t = bayer[((y & 3) << 2) + (x & 3)];
-            img.data[i] = 8;
-            img.data[i + 1] = 9;
-            img.data[i + 2] = 11;
-            img.data[i + 3] = t < 5 ? 70 : t < 10 ? 28 : 0;
+        const img = gg.createImageData(VIEW_W, VIEW_H);
+        for (let y = 0; y < VIEW_H; y++) {
+          for (let x = 0; x < VIEW_W; x++) {
+            let n = (x * 374761393 + y * 668265263) | 0;
+            n = (n ^ (n >>> 13)) * 1274126177;
+            const h = ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+            if (h < 0.9) continue;
+            const i = (y * VIEW_W + x) * 4;
+            const warm = h > 0.975;
+            img.data[i] = warm ? 168 : 10;
+            img.data[i + 1] = warm ? 156 : 11;
+            img.data[i + 2] = warm ? 132 : 13;
+            img.data[i + 3] = warm ? 28 : 46;
           }
         }
         gg.putImageData(img, 0, 0);
@@ -1395,13 +1400,30 @@ export function createGame(canvas, audio, getSave, persist) {
     lctx.globalCompositeOperation = "source-over";
     ctx.drawImage(light, 0, 0);
     if (!fullLight && grain) {
-      ctx.drawImage(grain, 0, 0, VIEW_W, VIEW_H);
-      for (let i = 0; i < 48; i++) {
-        const gx = (i * 47 + Math.floor(time * 9) + (i % 5) * 11) % VIEW_W;
-        const gy = (i * 29 + Math.floor(time * 5)) % VIEW_H;
-        ctx.fillStyle = i % 3 === 0 ? "rgba(4, 5, 7, 0.45)" : "rgba(168, 156, 136, 0.12)";
+      ctx.drawImage(grain, 0, 0);
+      for (let i = 0; i < 36; i++) {
+        const gx = (i * 47 + Math.floor(time * 11) + (i % 5) * 13) % VIEW_W;
+        const gy = (i * 29 + Math.floor(time * 7)) % VIEW_H;
+        ctx.fillStyle = i % 4 === 0 ? "rgba(186, 172, 146, 0.16)" : "rgba(8, 9, 11, 0.28)";
         ctx.fillRect(gx, gy, 1, 1);
       }
+    }
+
+    if (!fullLight && player) {
+      const px = sx(player.x);
+      const py = sy(player.y - 32);
+      const glow = ctx.createRadialGradient(px, py, 3, px, py, 38 * z);
+      glow.addColorStop(0, "rgba(214, 196, 158, 0.2)");
+      glow.addColorStop(0.5, "rgba(168, 146, 108, 0.08)");
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(px, py, 38 * z, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(181, 122, 58, 0.85)";
+      ctx.fillRect(Math.round(sx(player.x + player.face * 8)), Math.round(sy(player.y - 55)), Math.max(1, Math.round(2 * z)), Math.max(1, Math.round(z)));
+      ctx.fillStyle = "rgba(239, 226, 184, 0.7)";
+      ctx.fillRect(Math.round(sx(player.x - player.face * 8)), Math.round(sy(player.y - 38)), 1, 1);
     }
 
     for (const L of map.lights) {
@@ -1629,6 +1651,7 @@ export function createGame(canvas, audio, getSave, persist) {
     getMode: () => mode,
     getFps: () => fps,
     getPlayer: () => player,
+    getMonsters: () => monsters,
     getSave: save,
     stageShowcase: () => startDeck(1, true),
     stageMedbay,

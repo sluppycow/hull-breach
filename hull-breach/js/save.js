@@ -92,7 +92,7 @@ export const UPGRADES = [
 ];
 
 export const SUITS = [
-  { id: "grey", name: "STATION GREY", cost: 0 },
+  { id: "grey", name: "EVA KHAKI", cost: 0 },
   { id: "orange", name: "EVA SAFETY ORANGE", cost: 60 },
   { id: "hazmat", name: "HAZMAT YELLOW", cost: 60 },
   { id: "black", name: "DEEP-SPACE BLACK", cost: 80 },
