@@ -149,19 +149,20 @@ function renderArmory() {
         const row = document.createElement("div");
         row.className = "item";
         const c = document.createElement("canvas");
-        c.width = 96; c.height = 56;
+        c.width = 96; c.height = 72;
         if (group.key === "suit") drawSuitIcon(c, item.id, save.visor);
         else if (group.key === "visor") drawSuitIcon(c, save.suit, item.id);
         else {
           const g = c.getContext("2d");
           g.fillStyle = "#0c0e11";
           g.fillRect(0, 0, c.width, c.height);
+          drawSuitIcon(c, save.suit, save.visor);
           const col = item.id === "amber" ? "#e0b050" : item.id === "red" ? "#d05040" : item.id === "green" ? "#70d070" : "#e8e2d2";
           g.fillStyle = col;
           g.beginPath();
-          g.moveTo(10, 20);
-          g.lineTo(60, 8);
-          g.lineTo(60, 32);
+          g.moveTo(58, 28);
+          g.lineTo(90, 16);
+          g.lineTo(90, 40);
           g.closePath();
           g.fill();
         }
@@ -288,6 +289,7 @@ window.__HULL = {
   startDeck: (id) => game.startDeck(id),
   stageShowcase: () => game.stageShowcase(),
   stageMedbay: () => game.stageMedbay(),
+  stageBrute: () => game.stageBrute(),
   openArmory: () => { renderArmory(); show("screen-armory"); },
   openDecks: () => { renderDecks(); show("screen-decks"); },
   menu: () => { game.showMenu(); show("screen-title"); },

@@ -127,6 +127,23 @@ export function createAudio() {
     },
     dry() { tone(180, 0.04, "square", 0.04); },
     casing() { tone(880 + Math.random() * 200, 0.05, "triangle", 0.025, 420); },
+    wetBreath(dist) {
+      const near = Math.max(0.018, 0.085 - dist * 0.00045);
+      burst(0.46, near, 170, 0.32);
+      burst(0.24, near * 0.7, 460, 0.7);
+      tone(54, 0.4, "sine", near * 0.75, 34);
+    },
+    ventScrape(dist) {
+      const near = Math.max(0.014, 0.07 - dist * 0.0004);
+      burst(0.3, near, 2400, 3.4);
+      tone(980, 0.2, "sawtooth", near * 0.55, 240);
+      tone(1480, 0.09, "square", near * 0.22, 420);
+    },
+    sting() {
+      tone(36, 0.72, "sawtooth", 0.14, 20);
+      tone(72, 0.52, "triangle", 0.07, 28);
+      burst(0.42, 0.11, 110, 0.4);
+    },
     stalk(kind, dist) {
       const near = Math.max(0.02, 0.08 - dist * 0.0005);
       if (kind === "stalker") tone(360, 0.16, "sawtooth", near, 140);

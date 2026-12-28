@@ -1,6 +1,6 @@
 # HULL BREACH
 
-A slow 2D top-down pixel horror shooter set on the dead decks of orbital platform Kepler-9.
+A slow 2D side-view pixel horror shooter set on the dead decks of orbital platform Kepler-9.
 
 ## Play
 
@@ -10,7 +10,7 @@ Serve this folder and open it in a browser:
 python3 -m http.server 8080
 ```
 
-- Desktop: WASD move, mouse aim, click fire, R reload, E use, F lamp, H medkit, Shift sprint, 1-5 weapons, Esc pause.
+- Desktop: A/D move, W/S climb ladders, mouse aim, click fire, R reload, E use, F lamp, H medkit, Shift sprint, 1-5 weapons, Esc pause.
 - Phone: rotate to landscape. Left stick moves, right stick aims, and the on-screen buttons fire, reload, use, lamp, medkit, swap, and sprint.
 
 Progress, scrap, guns, upgrades, and cosmetics are stored in `localStorage`.

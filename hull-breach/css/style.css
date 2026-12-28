@@ -147,7 +147,7 @@ h2 {
 
 .item canvas {
   width: 96px;
-  height: 56px;
+  height: 64px;
   image-rendering: pixelated;
   background: #0c0e11;
   border: 1px solid #2a3036;
@@ -338,7 +338,7 @@ h2 {
   .menu-btn { padding: 7px 10px; font-size: 12px; }
   .menu-col { gap: 6px; margin-top: 8px; }
   .item { grid-template-columns: 72px 1fr auto; padding: 6px; }
-  .item canvas { width: 72px; height: 44px; }
+  .item canvas { width: 72px; height: 56px; }
   .stick { width: 92px; height: 92px; }
   #prompt { bottom: 28%; }
   .bar, #ecg { width: 78px; }

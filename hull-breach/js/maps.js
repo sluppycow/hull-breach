@@ -2,36 +2,50 @@ export const TILE = 16;
 
 export const T = {
   VOID: 0,
-  FLOOR: 1,
-  GRATE: 2,
+  AIR: 1,
+  FLOOR: 2,
   WALL: 3,
   DOOR: 4,
-  VENT: 5,
-  PILLAR: 6,
-  CONSOLE: 7,
-  CRYO: 8,
-  GURNEY: 9,
-  LOCKED: 10,
-  EXIT: 11,
-  CRATE: 12,
-  LOCKER: 13,
+  LOCKED: 5,
+  EXIT: 6,
+  LADDER: 7,
+  PIPE: 8,
+  WINDOW: 9,
+  VENT: 10,
 };
 
-const SOLID = new Set([T.VOID, T.WALL, T.DOOR, T.PILLAR, T.CONSOLE, T.CRYO, T.GURNEY, T.LOCKED, T.VENT, T.CRATE, T.LOCKER]);
+const SOLID = new Set([T.WALL, T.FLOOR, T.DOOR, T.LOCKED, T.PIPE]);
 
-export function isSolid(tile, doors) {
-  if (tile === T.DOOR || tile === T.LOCKED) return true;
-  return SOLID.has(tile);
+export function tileAt(map, tx, ty) {
+  if (ty < 0 || tx < 0 || ty >= map.h || tx >= map.w) return T.WALL;
+  return map.tiles[ty][tx];
+}
+
+export function doorAt(map, tx, ty) {
+  return map.doors.find((d) => d.tx === tx && d.ty === ty) || null;
 }
 
 export function tileSolid(map, tx, ty) {
-  if (ty < 0 || tx < 0 || ty >= map.h || tx >= map.w) return true;
-  const tile = map.tiles[ty][tx];
+  const tile = tileAt(map, tx, ty);
   if (tile === T.DOOR || tile === T.LOCKED) {
-    const door = map.doors.find((d) => d.tx === tx && d.ty === ty);
+    const door = doorAt(map, tx, ty);
     return !door || !door.open;
   }
+  if (tile === T.EXIT) return false;
   return SOLID.has(tile);
+}
+
+export function tileBlocksLight(map, tx, ty) {
+  const tile = tileAt(map, tx, ty);
+  if (tile === T.DOOR || tile === T.LOCKED) {
+    const door = doorAt(map, tx, ty);
+    return !door || !door.open;
+  }
+  return tile === T.WALL || tile === T.FLOOR || tile === T.PIPE || tile === T.VOID;
+}
+
+export function isLadder(map, tx, ty) {
+  return tileAt(map, tx, ty) === T.LADDER;
 }
 
 function parseDeck(def) {
@@ -39,67 +53,143 @@ function parseDeck(def) {
   const h = rows.length;
   const w = rows[0].length;
   for (const row of rows) {
-    if (row.length !== w) throw new Error(`${def.id} row width ${row.length} != ${w}`);
+    if (row.length !== w) throw new Error(`${def.id} row width ${row.length} != ${w}: ${row}`);
   }
   const tiles = [];
   const doors = [];
+  const props = [];
   const pickups = [];
   const monsters = [];
   const lights = [];
   const corpses = [];
   const notes = [];
-  let spawn = { x: TILE * 2, y: TILE * 2 };
+  let spawn = { x: TILE * 3, y: TILE * 6 };
+
+  const floorBelow = (x, y) => {
+    for (let yy = y; yy < h; yy++) {
+      if (rows[yy][x] === "=" || rows[yy][x] === "#") return yy * TILE;
+    }
+    return (y + 1) * TILE;
+  };
 
   for (let y = 0; y < h; y++) {
     const line = [];
     for (let x = 0; x < w; x++) {
       const ch = rows[y][x];
-      let tile = T.FLOOR;
+      let tile = T.AIR;
       const cx = x * TILE + TILE / 2;
-      const cy = y * TILE + TILE / 2;
+      const stand = floorBelow(x, y);
       switch (ch) {
         case "#": tile = T.WALL; break;
         case " ": tile = T.VOID; break;
-        case ".": tile = T.FLOOR; break;
-        case ",": tile = T.GRATE; break;
-        case "=": tile = T.VENT; break;
-        case "O": tile = T.PILLAR; break;
-        case "C": tile = T.CONSOLE; notes.push({ x: cx, y: cy, text: (def.logs && def.logs[(x + y) % def.logs.length]) || def.note || "CONSOLE DEAD. LAST LOG CORRUPTED." }); break;
-        case "Y": tile = T.CRYO; break;
-        case "G": tile = T.GURNEY; break;
-        case "B":
-          tile = T.CRATE;
-          pickups.push({ kind: "crate", x: cx, y: cy, taken: false, loot: ((x + y) % 2) ? "ammo" : "scrap" });
-          break;
-        case "N":
-          tile = T.LOCKER;
-          pickups.push({ kind: "locker", x: cx, y: cy, taken: false, loot: ((x * 3 + y) % 2) ? "med" : "scrap" });
-          break;
+        case ".": tile = T.AIR; break;
+        case "=": tile = T.FLOOR; break;
+        case "-": tile = T.PIPE; break;
+        case "W": tile = T.WINDOW; break;
+        case "V": tile = T.VENT; break;
+        case "H": tile = T.LADDER; break;
         case "D":
           tile = T.DOOR;
-          doors.push({ tx: x, ty: y, open: false, locked: false, breach: 0 });
+          doors.push({ tx: x, ty: y, open: false, locked: false, breach: 0, id: `${x}:${y}` });
           break;
         case "L":
           tile = T.LOCKED;
-          doors.push({ tx: x, ty: y, open: false, locked: true, breach: 0 });
+          doors.push({ tx: x, ty: y, open: false, locked: true, breach: 0, id: `${x}:${y}` });
           break;
         case "E": tile = T.EXIT; break;
-        case "@": tile = T.FLOOR; spawn = { x: cx, y: cy }; break;
-        case "X": tile = T.FLOOR; corpses.push({ x: cx, y: cy, rot: (x * 1.7 + y) % 6.28 }); break;
-        case "*": tile = T.FLOOR; lights.push({ x: cx, y: cy, phase: (x * 13 + y * 7) % 10 }); break;
-        case "K": tile = T.FLOOR; pickups.push({ kind: "key", x: cx, y: cy, taken: false }); break;
-        case "P": tile = T.FLOOR; pickups.push({ kind: "cell", x: cx, y: cy, taken: false }); break;
-        case "A": tile = T.FLOOR; pickups.push({ kind: "ammo", x: cx, y: cy, taken: false }); break;
-        case "M": tile = T.FLOOR; pickups.push({ kind: "med", x: cx, y: cy, taken: false }); break;
-        case "S": tile = T.FLOOR; pickups.push({ kind: "scrap", x: cx, y: cy, taken: false, amount: 12 + ((x * 3 + y) % 9) }); break;
-        case "1": tile = T.FLOOR; monsters.push({ type: "crew", x: cx, y: cy }); break;
-        case "2": tile = T.FLOOR; monsters.push({ type: "stalker", x: cx, y: cy }); break;
-        case "3": tile = T.FLOOR; monsters.push({ type: "brute", x: cx, y: cy }); break;
-        default: throw new Error(`${def.id} bad glyph ${ch} at ${x},${y}`);
+        case "@":
+          tile = T.AIR;
+          spawn = { x: cx, y: stand };
+          break;
+        case "*":
+          tile = T.AIR;
+          lights.push({ x: cx, y: y * TILE + 6, phase: (x * 13 + y * 7) % 10 });
+          break;
+        case "C":
+          tile = T.AIR;
+          notes.push({
+            x: cx,
+            y: stand - 10,
+            text: (def.logs && def.logs[(x + y) % def.logs.length]) || def.note,
+          });
+          props.push({ kind: "console", x: cx, y: stand });
+          break;
+        case "Y":
+          tile = T.AIR;
+          props.push({ kind: "cryo", x: cx, y: stand });
+          break;
+        case "G":
+          tile = T.AIR;
+          props.push({ kind: "gurney", x: cx, y: stand });
+          break;
+        case "B":
+          tile = T.AIR;
+          props.push({ kind: "crate", x: cx, y: stand });
+          pickups.push({ kind: "crate", x: cx, y: stand - 8, taken: false, loot: ((x + y) % 2) ? "ammo" : "scrap" });
+          break;
+        case "N":
+          tile = T.AIR;
+          props.push({ kind: "locker", x: cx, y: stand });
+          pickups.push({ kind: "locker", x: cx, y: stand - 10, taken: false, loot: ((x * 3 + y) % 2) ? "med" : "scrap" });
+          break;
+        case "X":
+          tile = T.AIR;
+          corpses.push({ x: cx, y: stand, face: x % 2 ? 1 : -1 });
+          break;
+        case "K":
+          tile = T.AIR;
+          pickups.push({ kind: "key", x: cx, y: stand - 6, taken: false });
+          break;
+        case "P":
+          tile = T.AIR;
+          pickups.push({ kind: "cell", x: cx, y: stand - 6, taken: false });
+          break;
+        case "A":
+          tile = T.AIR;
+          pickups.push({ kind: "ammo", x: cx, y: stand - 6, taken: false });
+          break;
+        case "M":
+          tile = T.AIR;
+          pickups.push({ kind: "med", x: cx, y: stand - 6, taken: false });
+          break;
+        case "S":
+          tile = T.AIR;
+          pickups.push({ kind: "scrap", x: cx, y: stand - 6, taken: false, amount: 12 + ((x * 3 + y) % 9) });
+          break;
+        case "1":
+          tile = T.AIR;
+          monsters.push({ type: "crew", x: cx, y: stand });
+          break;
+        case "2":
+          tile = T.AIR;
+          monsters.push({ type: "stalker", x: cx, y: stand, ceil: false });
+          break;
+        case "3":
+          tile = T.AIR;
+          monsters.push({ type: "brute", x: cx, y: stand });
+          break;
+        case "4":
+          tile = T.AIR;
+          monsters.push({ type: "stalker", x: cx, y: y * TILE + TILE, ceil: true });
+          break;
+        default:
+          throw new Error(`${def.id} bad glyph ${ch} at ${x},${y}`);
       }
       line.push(tile);
     }
     tiles.push(line);
+  }
+
+  // Group door tiles in the same column into one seal.
+  const seals = [];
+  for (const d of doors) {
+    let seal = seals.find((s) => s.tx === d.tx && Math.abs(s.tiles[0].ty - d.ty) <= 6 && s.locked === d.locked);
+    if (!seal) {
+      seal = { tx: d.tx, locked: d.locked, open: false, breach: 0, tiles: [] };
+      seals.push(seal);
+    }
+    seal.tiles.push(d);
+    d.seal = seal;
   }
 
   return {
@@ -108,6 +198,8 @@ function parseDeck(def) {
     h,
     tiles,
     doors,
+    seals,
+    props,
     pickups,
     monsters,
     lights,
@@ -133,26 +225,27 @@ const DECK1 = {
     "LAST SHIFT: SOMETHING MOVED IN THE VENTS.",
   ],
   rows: [
-    "##################################################",
-    "#@....*....#........#............#...............#",
-    "#..........D........D....1.......#.......A.......#",
-    "#....C..B..#........#............#...............#",
-    "#..........#........#............D...............#",
-    "#####D######........######D#######.......###L#####",
-    "#..........#........#............#.......#.......#",
-    "#...S..N...#...,,...#....Y..K....#...2...#...S...#",
-    "#..........#........#............#.......#.......#",
-    "#....X.....#........#......C.....#.......#.......#",
-    "#..........##########............#########D#######",
-    "#...................#............#...............#",
-    "#....A..............D.....*......#.......M.......#",
-    "#...................#............#...............#",
-    "##########D##########............#.......*.......#",
-    "#.........#.........#............#...............#",
-    "#....1....#....S....D............#.......E.......#",
-    "#.........#.........#............#...............#",
-    "#....*....#.........#............#...............#",
-    "##################################################",
+    "################################################################################",
+    "#..W....*........W........*.........W.........*..........W........*...........W#",
+    "#...................D..........................................................#",
+    "#...................D..........................................................#",
+    "#......C.........B..D...........N..............C...............................#",
+    "#..@................D................1.........................................#",
+    "#...................D.................................H........................#",
+    "#...................D.................................H........................#",
+    "#...................D.................................H........................#",
+    "#...................D.................................H........................#",
+    "======================================================H========================#",
+    "#-----------------------------------------------------H------------------------#",
+    "#..W....*.............................................H..........W.............#",
+    "#.....................................................H..........L.............#",
+    "#.....................................................H..........L.............#",
+    "#..........S................2..............A..........H.X........L.C...........#",
+    "#.....................................................H..........L.............#",
+    "#..................................K..................H..........L........E....#",
+    "===============================================================================#",
+    "#------------------------------------------------------------------------------#",
+    "################################################################################",
   ],
 };
 
@@ -170,27 +263,27 @@ const DECK2 = {
     "QUARANTINE SEAL STILL DRAWING EMERGENCY POWER.",
   ],
   rows: [
-    "####################################################",
-    "#@.....*.....#..........#..............#...........#",
-    "#............D..........D......1.......#.....A.....#",
-    "#.....C..B...#..........#..............#...........#",
-    "#............#..........#..............D...........#",
-    "######D#######..........#####D##########...........#",
-    "#............#..........#..............#.....N.....#",
-    "#....G..G....#...,,.....#....Y..P.Y....#.....2.....#",
-    "#............#..........#..............#...........#",
-    "#.....X......#..........#.......C......#...........#",
-    "#............############..............######L######",
-    "#.......................#..............#...........#",
-    "#.....S.................D......*.......#.....S.....#",
-    "#.......................#..............#...........#",
-    "#.....M.................#..............#.....X.....#",
-    "############D############..............#...........#",
-    "#..........#............#..............#####D#######",
-    "#....2.....#.....A......D..............#...........#",
-    "#..........#............#..............#.....E.....#",
-    "#....*.....#............#..............#...........#",
-    "####################################################",
+    "##################################################################################",
+    "#..W....*........W........*..........W.........*...........W........*...........W#",
+    "#.....................D..........................................................#",
+    "#.....................D..........................................................#",
+    "#......C.........G....D....G.Y.Y...........................N.....................#",
+    "#..@..................D...................1......................................#",
+    "#.....................D...............................H..........................#",
+    "#.....................D...............................H..........................#",
+    "#.....................D...............................H..........................#",
+    "#.....................D...............................H..........................#",
+    "======================================================H==========================#",
+    "#-----------------------------------------------------H--------------------------#",
+    "#..W....*.............................................H..........W...............#",
+    "#.....................................................H..........L...............#",
+    "#.....................................................H..........L...............#",
+    "#..........X................2............M............H.P........L.C.............#",
+    "#.....................................................H..........L...............#",
+    "#.....................................................H..........L...........E...#",
+    "=================================================================================#",
+    "#--------------------------------------------------------------------------------#",
+    "##################################################################################",
   ],
 };
 
@@ -208,56 +301,115 @@ const DECK3 = {
     "OVERRIDE KEY LAST SIGNED OUT TO THE CORE OFFICE.",
   ],
   rows: [
-    "######################################################",
-    "#@....*......#...........#...............#...........#",
-    "#............D...........D.......1.......#.....A.....#",
-    "#.....C..B...#...........#...............#...........#",
-    "#............#...........#...............D...........#",
-    "#######D######...........######D##########...........#",
-    "#............#...........#...............#.....N.....#",
-    "#....,,......#....O......#.....C....K....#.....2.....#",
-    "#............#...........#...............#...........#",
-    "#.....S......#...........#...............#...........#",
-    "#............#############...............######L######",
-    "#........................#...............#...........#",
-    "#.....A..................D.......*.......#.....S.....#",
-    "#........................#...............#...........#",
-    "#.....M..................#...............#.....X.....#",
-    "#############D############...............#...........#",
-    "#...........#............#...............######D######",
-    "#.....3.....#.....S......D...............#...........#",
-    "#...........#............#...............#.....E.....#",
-    "#.....*.....#............#...............#...........#",
-    "#...........#............#.......2.......#...........#",
-    "######################################################",
+    "####################################################################################",
+    "#..W....*........W........*..........W.........*...........W........*.............W#",
+    "#.....................D............................................................#",
+    "#.....................D...................4........................................#",
+    "#......C.........B....D.........N..............C.................V.................#",
+    "#..@..................D............................................................#",
+    "#.....................D.................................H..........................#",
+    "#.....................D.................................H..........................#",
+    "#.....................D.................................H..........................#",
+    "#.....................D.................................H..........................#",
+    "========================================================H==========================#",
+    "#-------------------------------------------------------H--------------------------#",
+    "#..W....*...............................................H..........W...............#",
+    "#.......................................................H..........L...............#",
+    "#.......................................................H..........L...............#",
+    "#..........S..................3..............A..........H.X........L.C.............#",
+    "#.......................................................H.K........L...............#",
+    "#.......................................................H..........L...........E...#",
+    "===================================================================================#",
+    "#----------------------------------------------------------------------------------#",
+    "####################################################################################",
   ],
 };
 
 export const DECKS = [DECK1, DECK2, DECK3].map(parseDeck);
 
 export function cloneDeck(id) {
-  const src = DECKS.find((d) => d.id === id);
-  if (!src) throw new Error("missing deck " + id);
-  return parseDeck({
-    id: src.id,
-    name: src.name,
-    blurb: src.blurb,
-    objective: src.objective,
-    need: src.need,
-    exitHint: src.exitHint,
-    note: src.note,
-    rows: src.rows,
-  });
+  const src = DECKS.find((d) => d.id === id) || DECKS[0];
+  const doors = src.doors.map((d) => ({ ...d, open: false, breach: 0 }));
+  const seals = [];
+  for (const d of doors) {
+    let seal = seals.find((s) => s.tx === d.tx && s.locked === d.locked);
+    if (!seal) {
+      seal = { tx: d.tx, locked: d.locked, open: false, breach: 0, tiles: [] };
+      seals.push(seal);
+    }
+    seal.tiles.push(d);
+    d.seal = seal;
+  }
+  return {
+    ...src,
+    tiles: src.tiles.map((row) => row.slice()),
+    doors,
+    seals,
+    props: src.props.map((p) => ({ ...p })),
+    pickups: src.pickups.map((p) => ({ ...p })),
+    monsters: src.monsters.map((m) => ({ ...m })),
+    lights: src.lights.map((l) => ({ ...l })),
+    corpses: src.corpses.map((c) => ({ ...c })),
+    notes: src.notes.map((n) => ({ ...n })),
+    spawn: { ...src.spawn },
+  };
+}
+
+function walkable(map, tx, ty, lockedSolid) {
+  if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return false;
+  const tile = map.tiles[ty][tx];
+  if (tile === T.WALL || tile === T.PIPE || tile === T.VOID || tile === T.FLOOR) return false;
+  if (tile === T.LOCKED && lockedSolid) return false;
+  return true;
+}
+
+function supported(map, tx, ty) {
+  const tile = tileAt(map, tx, ty);
+  if (tile === T.LADDER) return true;
+  if (tileAt(map, tx, ty + 1) === T.FLOOR || tileAt(map, tx, ty + 1) === T.LADDER) return true;
+  if (tileAt(map, tx, ty - 1) === T.LADDER || tileAt(map, tx + 1, ty) === T.LADDER || tileAt(map, tx - 1, ty) === T.LADDER) return true;
+  return false;
+}
+
+function reachable(map, lockedSolid) {
+  const startX = Math.floor(map.spawn.x / TILE);
+  const startY = Math.floor(map.spawn.y / TILE) - 1;
+  const key = (x, y) => x + "," + y;
+  const seen = new Set();
+  const q = [[startX, startY]];
+  seen.add(key(startX, startY));
+  while (q.length) {
+    const [x, y] = q.pop();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (!walkable(map, nx, ny, lockedSolid) || !supported(map, nx, ny)) continue;
+      const k = key(nx, ny);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      q.push([nx, ny]);
+    }
+  }
+  return seen;
 }
 
 export function validateDecks() {
   for (const deck of DECKS) {
-    const flat = deck.rows.join("");
-    if (!flat.includes("@")) throw new Error(deck.name + " missing spawn");
-    if (!flat.includes("E")) throw new Error(deck.name + " missing exit");
-    if (deck.need === "key" && !flat.includes("K")) throw new Error(deck.name + " missing key");
-    if (deck.need === "cell" && !flat.includes("P")) throw new Error(deck.name + " missing cell");
-    if (!flat.includes("L")) throw new Error(deck.name + " missing locked door");
+    const before = reachable(deck, true);
+    const need = deck.pickups.find((p) => p.kind === deck.need);
+    if (!need) throw new Error(`${deck.name} missing objective ${deck.need}`);
+    const ox = Math.floor(need.x / TILE);
+    const oy = Math.floor(need.y / TILE);
+    let found = false;
+    for (let y = oy - 2; y <= oy + 1; y++) if (before.has(ox + "," + y) || before.has((ox - 1) + "," + y) || before.has((ox + 1) + "," + y)) found = true;
+    if (!found) throw new Error(`${deck.name} objective not reachable before locked door`);
+    let exit = null;
+    for (let y = 0; y < deck.h; y++) for (let x = 0; x < deck.w; x++) if (deck.tiles[y][x] === T.EXIT) exit = { x, y };
+    if (!exit) throw new Error(`${deck.name} missing exit`);
+    const after = reachable(deck, false);
+    if (!after.has(exit.x + "," + exit.y) && !after.has(exit.x + "," + (exit.y - 1)) && !after.has((exit.x - 1) + "," + (exit.y - 1))) {
+      throw new Error(`${deck.name} exit not reachable after unlock`);
+    }
   }
   return true;
 }
