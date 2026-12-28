@@ -6,7 +6,7 @@ import {
 } from "./kit.js";
 import {
   drawColumn, drawDoor, drawProp, drawCorpse, drawPickup, drawPlayer, drawMonster,
-  bakeMapLayer, drawLiveTiles, drawStationBackdrop,
+  bakeMapLayer, drawLiveTiles, drawStationBackdrop, drawBlood,
   drawCasing, drawGunIcon, drawEyeGlints, drawTitleScene, LAMP_PAL, PLAYER_H, gunLength,
 } from "./art.js";
 
@@ -108,7 +108,7 @@ function monsterHeight(m) {
   if (m.type === "stalker") return m.ceil ? 32 : 46;
   if (m.type === "hound") return 58;
   if (m.type === "leech") return 48;
-  if (m.type === "splitjaw") return 64;
+  if (m.type === "splitjaw") return 68;
   if (m.type === "fused") return m.awake ? 62 : 28;
   return 68;
 }
@@ -372,9 +372,12 @@ export function createGame(canvas, audio, getSave, persist) {
     showcaseHold = 0;
     fullLight = false;
     lightFlicker = 0;
+    scatterGore();
     map.corpses.forEach((c) => {
-      decals.push({ kind: "floor", x: c.x, y: c.y - 2, w: 32, h: 4, a: 0.8 });
-      decals.push({ kind: "wall", x: c.x + 12, y: c.y - 36, w: 4, h: 24, a: 0.7 });
+      decals.push({ kind: "pool", pool: true, x: c.x, y: c.y - 2, w: 28, h: 4, a: 0.9 });
+      decals.push({ kind: "drip", x: c.x + 12, y: c.y - 36, w: 3, h: 22, a: 0.85 });
+      decals.push({ kind: "hand", x: c.x + 18, y: c.y - 28, a: 0.8 });
+      decals.push({ kind: "splatter", x: c.x - 10, y: c.y - 8, a: 0.8 });
     });
     objectiveDone = false;
     carried = { key: false, cell: false, med: player.inv.medkit };
@@ -400,6 +403,27 @@ export function createGame(canvas, audio, getSave, persist) {
     if (showcase) stageShowcase();
     syncHud();
     syncCursor();
+  }
+
+  function scatterGore() {
+    for (let ty = 1; ty < map.h - 1; ty++) {
+      for (let tx = 2; tx < map.w - 2; tx++) {
+        if (tileAt(map, tx, ty) !== T.FLOOR) continue;
+        const n = (tx * 17 + ty * 31 + map.id * 13) & 255;
+        const x = tx * TILE + 8 + (n % 12);
+        const y = ty * TILE;
+        if (n % 5 === 0) decals.push({ kind: "pool", pool: true, x, y: y - 2, w: 10 + (n % 10), h: 3, a: 0.85 });
+        if (n % 7 === 1) decals.push({ kind: "splatter", x: x + 6, y: y - 6, a: 0.8 });
+        if (n % 8 === 2) decals.push({ kind: "drag", x: x - 8, y: y - 3, w: 16 + (n % 8), a: 0.8 });
+        if (n % 6 === 3 && tileAt(map, tx, ty - 1) === T.AIR) {
+          decals.push({ kind: "drip", x: x + 4, y: y - 28 - (n % 10), h: 14 + (n % 12), a: 0.85 });
+        }
+        if (n % 11 === 4 && tileAt(map, tx, ty - 1) === T.AIR) {
+          decals.push({ kind: "hand", x: x, y: y - 22, a: 0.8 });
+        }
+        if (n % 9 === 5) decals.push({ kind: "smear", x: x - 4, y: y - 2, w: 14, a: 0.75 });
+      }
+    }
   }
 
   function floorYAt(x, fromY) {
@@ -707,7 +731,7 @@ export function createGame(canvas, audio, getSave, persist) {
     }
     if (m.type === "splitjaw") {
       return [
-        { part: "head", x: m.x + face * 14, y: m.y - 54, r: 11 },
+        { part: "head", x: m.x + face * 12, y: m.y - 58, r: 12 },
         { part: "torso", x: m.x, y: m.y - 34, r: 14 },
         { part: "limb", x: m.x - face * 12, y: m.y - 16, r: 9 },
         { part: "limb", x: m.x + face * 12, y: m.y - 14, r: 9 },
@@ -862,7 +886,7 @@ export function createGame(canvas, audio, getSave, persist) {
     }
     if (!used) {
       particles.push({ x: hit.x, y: hit.y, vx: 0, vy: 0, life: 0.12, color: "#c4b090", size: 1 });
-      decals.push({ kind: "wall", x: hit.x, y: hit.y, w: 3, h: 3, a: 0.35 });
+      decals.push({ kind: "splatter", x: hit.x, y: hit.y, a: 0.5 });
     }
   }
 
@@ -886,14 +910,16 @@ export function createGame(canvas, audio, getSave, persist) {
         size: head && i % 4 === 0 ? 2 : 1,
       });
     }
-    decals.push({ kind: "wall", x: m.x + m.face * 8, y: hy, w: 6, h: 16 + Math.random() * 16, a: 0.85 });
-    decals.push({ kind: "floor", x: m.x, y: (m.ceil ? floorYAt(m.x, m.y) : m.y) - 2, w: 20, h: 4, a: 0.8 });
+    decals.push({ kind: "drip", x: m.x + m.face * 8, y: hy, w: 4, h: 16 + Math.round(Math.random() * 12), a: 0.85 });
+    decals.push({ kind: "splatter", x: m.x, y: hy + 6, a: 0.8 });
+    decals.push({ kind: "pool", pool: true, x: m.x, y: (m.ceil ? floorYAt(m.x, m.y) : m.y) - 2, w: 18, h: 4, a: 0.8 });
     if (m.hp <= 0) {
       m.dead = true;
       m.hp = 0;
       m.latched = false;
       m.crumple = 0.01;
-      decals.push({ kind: "floor", x: m.x, y: floorYAt(m.x, m.y) - 2, w: 16, h: 4, a: 0.9, pool: true, r: 12 });
+      decals.push({ kind: "pool", x: m.x, y: floorYAt(m.x, m.y) - 2, w: 20, h: 4, a: 0.9, pool: true, r: 12 });
+      decals.push({ kind: "drag", x: m.x - 10, y: floorYAt(m.x, m.y) - 3, w: 22, a: 0.85 });
     }
   }
 
@@ -1060,7 +1086,7 @@ export function createGame(canvas, audio, getSave, persist) {
     if (bleed > 0 && showcaseHold <= 0) {
       player.hp -= bleed * dt * 2.6;
       if (Math.random() < dt * 7) {
-        decals.push({ kind: "floor", x: player.x, y: player.y - 2, w: 5, h: 2, a: 0.7 });
+        decals.push({ kind: "splatter", x: player.x, y: player.y - 3, a: 0.7 });
       }
       if (player.hp <= 0) killPlayer();
     }
@@ -1461,7 +1487,7 @@ export function createGame(canvas, audio, getSave, persist) {
         m.bleed -= dt;
         if (Math.random() < dt * 5) {
           const limbX = m.x + (m.limbHurt > 0 ? m.face * 12 : 0);
-          decals.push({ kind: "floor", x: limbX, y: floorYAt(m.x, m.y) - 2, w: 6, h: 2, a: 0.7 });
+          decals.push({ kind: "splatter", x: limbX, y: floorYAt(m.x, m.y) - 3, a: 0.7 });
         }
       }
       const sameLevel = Math.abs((m.ceil ? floorYAt(m.x, m.y) : m.y) - player.y) < 48;
@@ -1726,14 +1752,7 @@ export function createGame(canvas, audio, getSave, persist) {
     ctx.translate(-cam.x, -cam.y);
     for (const seal of map.seals) drawDoor(ctx, seal, map, time);
     ctx.restore();
-    for (const d of decals) {
-      const x = d.x - cam.x;
-      const y = d.y - cam.y;
-      ctx.fillStyle = `rgba(122, 35, 35, ${d.a})`;
-      ctx.fillRect(Math.round(x), Math.round(y), d.w || 3, d.h || 2);
-      ctx.fillStyle = "rgba(69, 19, 19, 0.85)";
-      ctx.fillRect(Math.round(x + 1), Math.round(y), 1, 1);
-    }
+    for (const d of decals) drawBlood(ctx, d, cam.x, cam.y);
     for (const c of map.corpses) drawCorpse(ctx, { x: c.x - cam.x, y: c.y - cam.y });
     for (const p of map.props) drawProp(ctx, { ...p, x: p.x - cam.x, y: p.y - cam.y }, time);
     for (const p of map.pickups) {
@@ -1757,10 +1776,20 @@ export function createGame(canvas, audio, getSave, persist) {
       const c = lampOrigin();
       const mx = c.x - cam.x + Math.cos(player.aim) * 8;
       const my = c.y - cam.y + Math.sin(player.aim) * 8;
-      ctx.fillStyle = "rgba(255, 236, 180, 0.95)";
-      ctx.fillRect(Math.round(mx), Math.round(my), 6, 4);
-      ctx.fillStyle = "rgba(255, 150, 60, 0.85)";
-      ctx.fillRect(Math.round(mx + Math.cos(player.aim) * 5), Math.round(my + Math.sin(player.aim) * 5), 3, 3);
+      const fx = Math.round(mx);
+      const fy = Math.round(my);
+      const ax = Math.round(Math.cos(player.aim) * 4);
+      const ay = Math.round(Math.sin(player.aim) * 4);
+      ctx.fillStyle = "#ffe8b4";
+      ctx.fillRect(fx, fy, 3, 3);
+      ctx.fillRect(fx + ax, fy + ay, 2, 2);
+      ctx.fillStyle = "#ff9a3c";
+      ctx.fillRect(fx - 1, fy + 1, 1, 1);
+      ctx.fillRect(fx + 3, fy, 1, 1);
+      ctx.fillRect(fx + 1, fy - 1, 1, 1);
+      ctx.fillRect(fx + ax + 2, fy + ay + 1, 2, 1);
+      ctx.fillStyle = "#c45a20";
+      ctx.fillRect(fx + ax + 3, fy + ay, 1, 1);
     }
     const gs = player.guns[player.gun];
     if (gs && gs.reloading > 0) {
@@ -1885,7 +1914,7 @@ export function createGame(canvas, audio, getSave, persist) {
       if (inten <= 0.01) return;
       const grainN = ((x * 13 + y * 7 + grainT) & 7) / 7;
       inten *= 0.92 + grainN * 0.08;
-      const steps = 8;
+      const steps = 5;
       const scaled = inten * steps;
       const base = Math.floor(scaled);
       const frac = scaled - base;
@@ -2520,6 +2549,29 @@ export function createGame(canvas, audio, getSave, persist) {
         stagger: 0, bleed: 0, attack: 0, frozen: false, eyesLit: true, seenBeam: true, hitch: 0, pool: 0, crumple: 0, limbHurt: 0,
       }));
       camFocusX = player.x + 168;
+      showcaseHold = 30;
+      ui.hud.classList.add("hidden");
+      document.getElementById("btn-pause").classList.add("hidden");
+      document.getElementById("touch").classList.add("hidden");
+    },
+    stageCloseupBackground() {
+      startDeck(1, false);
+      fullLight = false;
+      player.lamp = true;
+      closeup = 2;
+      player.x = 21 * TILE;
+      player.y = floorYAt(player.x, 5 * TILE);
+      player.face = 1;
+      player.aim = 0.62;
+      player.gun = "carbine";
+      if (!player.guns.carbine) player.guns.carbine = gunState("carbine");
+      monsters = [];
+      const crate = map.props.find((p) => p.kind === "medcrate");
+      if (crate) {
+        crate.x = player.x + 28;
+        crate.y = player.y;
+      }
+      camFocusX = player.x + 70;
       showcaseHold = 30;
       ui.hud.classList.add("hidden");
       document.getElementById("btn-pause").classList.add("hidden");

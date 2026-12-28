@@ -208,8 +208,12 @@ function fitCanvas() {
   if (!phone && vw % 2 === 0 && vh % 2 === 0 && vw >= 960 && vh >= 540) scale = 2;
   const logicalW = Math.max(160, Math.round(vw / scale));
   const logicalH = Math.max(120, Math.round(vh / scale));
-  canvas.style.width = "100%";
-  canvas.style.height = "100%";
+  canvas.style.width = (logicalW * scale) + "px";
+  canvas.style.height = (logicalH * scale) + "px";
+  canvas.style.left = Math.floor((vw - logicalW * scale) / 2) + "px";
+  canvas.style.top = Math.floor((vh - logicalH * scale) / 2) + "px";
+  canvas.style.right = "auto";
+  canvas.style.bottom = "auto";
   game.resizeView(logicalW, logicalH);
 }
 
@@ -314,6 +318,7 @@ window.__HULL = {
   stageCloseupSpecialist: () => game.stageCloseupSpecialist(),
   stageCloseupMonsters: () => game.stageCloseupMonsters(),
   stageCloseupNewMonsters: () => game.stageCloseupNewMonsters(),
+  stageCloseupBackground: () => game.stageCloseupBackground(),
   setCloseup: (v) => game.setCloseup(v),
   resizeView: (w, h) => game.resizeView(w, h),
   poseAim: (angle) => game.poseAim(angle),
