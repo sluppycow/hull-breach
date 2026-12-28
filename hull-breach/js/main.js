@@ -19,6 +19,8 @@ function muteLabel() {
   const text = save.muted ? "AUDIO OFF" : "AUDIO ON";
   document.getElementById("btn-mute").textContent = text;
   document.getElementById("btn-mute-pause").textContent = text;
+  const settingsMute = document.getElementById("btn-mute-settings");
+  if (settingsMute) settingsMute.textContent = text;
 }
 
 function toggleMute() {
@@ -31,7 +33,7 @@ function toggleMute() {
 }
 
 function show(id) {
-  ["screen-title", "screen-decks", "screen-armory", "screen-pause", "screen-dead", "screen-clear"].forEach((s) => {
+  ["screen-title", "screen-settings", "screen-decks", "screen-armory", "screen-pause", "screen-dead", "screen-clear"].forEach((s) => {
     document.getElementById(s).classList.toggle("hidden", s !== id);
   });
   const playing = game.getMode() === "play" && id !== "screen-armory" && id !== "screen-decks" && id !== "screen-title";
@@ -197,9 +199,9 @@ function syncTouch() {
 }
 
 function fitCanvas() {
-  const scale = Math.max(1, Math.floor(Math.min(window.innerWidth / 320, window.innerHeight / 180)));
-  canvas.style.width = `${320 * scale}px`;
-  canvas.style.height = `${180 * scale}px`;
+  const scale = Math.max(1, Math.floor(Math.min(window.innerWidth / 422, window.innerHeight / 195)));
+  canvas.style.width = `${422 * scale}px`;
+  canvas.style.height = `${195 * scale}px`;
 }
 
 function fitRotate() {
@@ -227,6 +229,12 @@ document.getElementById("btn-armory").addEventListener("click", () => {
 });
 document.getElementById("btn-mute").addEventListener("click", toggleMute);
 document.getElementById("btn-mute-pause").addEventListener("click", toggleMute);
+document.getElementById("btn-mute-settings").addEventListener("click", toggleMute);
+document.getElementById("btn-settings").addEventListener("click", () => {
+  audio.unlock();
+  audio.ui();
+  show("screen-settings");
+});
 document.getElementById("btn-resume").addEventListener("click", () => game.setPaused(false));
 document.getElementById("btn-abort").addEventListener("click", () => game.showMenu());
 document.getElementById("btn-retry").addEventListener("click", () => {
@@ -290,6 +298,7 @@ window.__HULL = {
   stageShowcase: () => game.stageShowcase(),
   stageMedbay: () => game.stageMedbay(),
   stageBrute: () => game.stageBrute(),
+  stageLineup: () => game.stageLineup(),
   openArmory: () => { renderArmory(); show("screen-armory"); },
   openDecks: () => { renderDecks(); show("screen-decks"); },
   menu: () => { game.showMenu(); show("screen-title"); },
