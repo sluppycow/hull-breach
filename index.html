@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#080A0D" />
+  <link rel="icon" href="data:," />
+  <title>HULL BREACH</title>
+  <link rel="stylesheet" href="hull-breach/css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="view" width="640" height="360" aria-label="Hull Breach game view"></canvas>
+
+    <div id="hud" class="hidden" aria-hidden="true">
+      <div class="hud-top">
+        <div class="hud-block vitals">
+          <div class="vitals-head">
+            <span class="hud-label">VITALS // ECG</span>
+            <span id="deck-name">DECK 01</span>
+          </div>
+          <div class="vitals-row">
+            <canvas id="ecg" width="92" height="18" aria-hidden="true"></canvas>
+            <div class="vital-bars">
+              <div class="vital-line"><span>HP</span><div class="bar hp"><i id="hp-fill"></i></div><b id="hp-read">100</b></div>
+              <div class="vital-line"><span>O2</span><div class="bar stam"><i id="stam-fill"></i></div><b id="o2-read">100</b></div>
+              <div class="vital-line"><span>ARM</span><div class="bar arm"><i id="arm-fill"></i></div><b id="arm-read">42</b></div>
+            </div>
+          </div>
+          <div id="objective">Find the docking keycard</div>
+        </div>
+        <div class="hud-block hud-right">
+          <div class="weapon-row">
+            <canvas id="gun-icon" width="72" height="24" aria-hidden="true"></canvas>
+            <div id="weapon-name">MK-4 SECURITY PISTOL</div>
+          </div>
+          <div id="ammo-read">8 / 16</div>
+          <div id="mag-pips" class="mag-pips" aria-hidden="true"></div>
+          <div class="bat-line"><span>LIGHT BAT</span><div class="bar bat"><i id="bat-fill"></i></div><b id="bat-read">100</b></div>
+          <div id="scrap-read">SCRAP 0</div>
+          <div id="kit-read">MED 0</div>
+          <div id="reload-wrap" class="hidden"><span>RELOAD</span><i id="reload-fill"></i></div>
+        </div>
+      </div>
+      <div id="toast" class="hidden"></div>
+      <div id="prompt" class="hidden"></div>
+    </div>
+
+    <div id="touch" class="hidden" aria-hidden="true">
+      <div id="stick-move" class="stick"><div class="knob"></div><span>MOVE</span></div>
+      <button type="button" class="tbtn crouch" data-act="crouch">CROUCH</button>
+      <div id="stick-aim" class="stick aim"><div class="knob"></div><span>AIM/FIRE</span></div>
+      <button type="button" class="tbtn fire" data-act="fire">FIRE</button>
+      <button type="button" class="tbtn" data-act="reload">RELOAD</button>
+      <button type="button" class="tbtn light" data-act="light">LIGHT</button>
+      <button type="button" class="tbtn use" data-act="interact">USE</button>
+      <button type="button" class="tbtn" data-act="med">MED</button>
+      <button type="button" class="tbtn" data-act="swap">GUN</button>
+      <button type="button" class="tbtn jump" data-act="jump">JUMP</button>
+      <button type="button" class="tbtn body" data-act="body">BODY</button>
+    </div>
+
+    <div id="kit-panel" class="hidden" aria-hidden="true">
+      <div class="kit-card">
+        <header class="kit-head">
+          <span>BODY // TRAUMA</span>
+          <b id="weight-read">0.0 / 16.0 KG</b>
+          <button type="button" id="kit-close" class="menu-btn ghost small">CLOSE</button>
+        </header>
+        <div class="kit-grid">
+          <div class="body-col">
+            <canvas id="body-sil" width="72" height="128" aria-label="Body injury diagram"></canvas>
+            <div id="limb-list" class="limb-list"></div>
+          </div>
+          <div class="inv-col">
+            <div class="kit-label">INVENTORY</div>
+            <div id="inv-grid" class="inv-grid"></div>
+            <p id="kit-hint" class="fine">Tap a wound, then the matching supply. Bandage stops bleeding. Splint sets a break. Painkillers ease bruises.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section id="screen-title" class="screen title-screen">
+      <div class="crt-bar">
+        <span>SYS.BOOT // KEPLER-9 OS v2.41 · BIO-CONTAINMENT: FAILED</span>
+        <span>SIGNAL: DEGRADED · REC ●</span>
+      </div>
+      <div class="title-card">
+        <h1>HULL<br />BREACH</h1>
+        <p class="beacon"><i></i> STATION KEPLER-9 · DISTRESS BEACON ACTIVE</p>
+        <div class="menu-col">
+          <button type="button" id="btn-deploy" class="menu-btn primary"><span>&gt; DEPLOY</span><em>DECK SELECT · AIRLOCK</em></button>
+          <button type="button" id="btn-armory" class="menu-btn"><span>LOADOUT</span><em>SUIT COLORWAY &amp; RIG</em></button>
+          <button type="button" id="btn-settings" class="menu-btn"><span>SETTINGS</span><em>TOUCH HUD · CRT · AUDIO</em></button>
+        </div>
+      </div>
+      <p class="fine title-foot">BUILD 0.3 · FULL-BLEED LANDSCAPE TOUCH + PC · HEADPHONES RECOMMENDED</p>
+      <button type="button" id="btn-decks" class="hidden">DECK SELECT</button>
+      <button type="button" id="btn-mute" class="hidden">AUDIO ON</button>
+    </section>
+
+    <section id="screen-settings" class="screen hidden">
+      <div class="panel">
+        <h2>SETTINGS</h2>
+        <p class="fine">A/D move · W jump / climb · S climb · Ctrl crouch · mouse aim · click fire · R reload · E use · F lamp · H medkit · B or Tab body · Q swap · Shift sprint</p>
+        <div class="menu-col">
+          <button type="button" id="btn-mute-settings" class="menu-btn ghost">AUDIO ON</button>
+          <button type="button" class="menu-btn" data-back="title">BACK</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-decks" class="screen hidden">
+      <div class="panel wide">
+        <header class="panel-h">
+          <h2>DECK SELECT</h2>
+          <button type="button" class="menu-btn ghost small" data-back="title">BACK</button>
+        </header>
+        <div id="deck-list" class="deck-list"></div>
+      </div>
+    </section>
+
+    <section id="screen-armory" class="screen hidden">
+      <div class="panel wide">
+        <header class="panel-h">
+          <div>
+            <h2>LOADOUT</h2>
+            <p id="armory-scrap" class="fine">SCRAP 0</p>
+          </div>
+          <button type="button" class="menu-btn ghost small" data-back="title">BACK</button>
+        </header>
+        <div class="tabs">
+          <button type="button" class="tab on" data-tab="guns">GUNS</button>
+          <button type="button" class="tab" data-tab="upgrades">UPGRADES</button>
+          <button type="button" class="tab" data-tab="cosmetics">COSMETICS</button>
+        </div>
+        <div id="armory-body" class="armory-body"></div>
+      </div>
+    </section>
+
+    <section id="screen-pause" class="screen hidden">
+      <div class="panel">
+        <h2>SUIT HOLD</h2>
+        <p class="fine">The deck is still listening.</p>
+        <div class="menu-col">
+          <button type="button" id="btn-resume" class="menu-btn primary">RESUME</button>
+          <button type="button" id="btn-abort" class="menu-btn">ABORT TO MENU</button>
+          <button type="button" id="btn-mute-pause" class="menu-btn ghost">AUDIO ON</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-dead" class="screen hidden">
+      <div class="panel">
+        <p class="eyebrow">VITALS FLAT</p>
+        <h2>SUIT BREACH</h2>
+        <p id="dead-copy" class="fine">The corridor keeps your last step.</p>
+        <div class="menu-col">
+          <button type="button" id="btn-retry" class="menu-btn primary">REDEPLOY DECK</button>
+          <button type="button" id="btn-dead-menu" class="menu-btn">MAIN MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-clear" class="screen hidden">
+      <div class="panel">
+        <p class="eyebrow">AIRLOCK CYCLED</p>
+        <h2>DECK CLEARED</h2>
+        <p id="clear-copy" class="fine"></p>
+        <div class="menu-col">
+          <button type="button" id="btn-clear-menu" class="menu-btn primary">RETURN TO MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="rotate" class="hidden">ROTATE TO LANDSCAPE</div>
+    <button type="button" id="btn-pause" class="pause-fab hidden" aria-label="Pause">II</button>
+  </div>
+  <script type="module" src="hull-breach/js/main.js"></script>
+</body>
+</html>
