@@ -1,0 +1,298 @@
+import { createAudio } from "./audio.js";
+import { loadSave, writeSave, GUNS, UPGRADES, SUITS, VISORS, LAMPS, upgradeCost } from "./save.js";
+import { DECKS, validateDecks } from "./maps.js";
+import { drawGunIcon, drawSuitIcon } from "./art.js";
+import { createGame } from "./game.js";
+
+validateDecks();
+
+const canvas = document.getElementById("view");
+const audio = createAudio();
+let save = loadSave();
+audio.setMuted(!!save.muted);
+
+function persist() { writeSave(save); }
+
+const game = createGame(canvas, audio, () => save, persist);
+
+function muteLabel() {
+  const text = save.muted ? "AUDIO OFF" : "AUDIO ON";
+  document.getElementById("btn-mute").textContent = text;
+  document.getElementById("btn-mute-pause").textContent = text;
+}
+
+function toggleMute() {
+  save.muted = !save.muted;
+  audio.setMuted(save.muted);
+  persist();
+  muteLabel();
+  audio.unlock();
+  audio.ui();
+}
+
+function show(id) {
+  ["screen-title", "screen-decks", "screen-armory", "screen-pause", "screen-dead", "screen-clear"].forEach((s) => {
+    document.getElementById(s).classList.toggle("hidden", s !== id);
+  });
+}
+
+function renderDecks() {
+  const root = document.getElementById("deck-list");
+  root.innerHTML = "";
+  for (const deck of DECKS) {
+    const open = save.unlocked.includes(deck.id);
+    const cleared = save.cleared.includes(deck.id);
+    const card = document.createElement("div");
+    card.className = "deck-card" + (open ? "" : " locked");
+    card.innerHTML = `<div><h3>${deck.name}</h3><p>${open ? deck.blurb : "Sealed until the previous deck is extracted."}</p><p>${cleared ? "CLEARED" : open ? "READY" : "LOCKED"}</p></div>`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "card-btn";
+    btn.textContent = open ? "DEPLOY" : "LOCKED";
+    btn.disabled = !open;
+    btn.addEventListener("click", () => {
+      audio.unlock();
+      audio.ui();
+      game.startDeck(deck.id);
+      syncTouch();
+    });
+    card.appendChild(btn);
+    root.appendChild(card);
+  }
+}
+
+let armoryTab = "guns";
+
+function renderArmory() {
+  document.getElementById("armory-scrap").textContent = "SCRAP " + save.scrap;
+  const body = document.getElementById("armory-body");
+  body.innerHTML = "";
+  if (armoryTab === "guns") {
+    for (const gun of Object.values(GUNS)) {
+      const owned = save.owned.includes(gun.id);
+      const row = document.createElement("div");
+      row.className = "item";
+      const c = document.createElement("canvas");
+      c.width = 72; c.height = 40;
+      drawGunIcon(c, gun.id);
+      const info = document.createElement("div");
+      info.innerHTML = `<h3>${gun.name}</h3><p>MAG ${gun.mag} · DMG ${gun.damage}${gun.pellets > 1 ? "x" + gun.pellets : ""} · RELOAD ${gun.reload.toFixed(2)}s</p><div class="meta">${owned ? (save.equipped === gun.id ? "EQUIPPED" : "OWNED") : gun.cost + " SCRAP"}</div>`;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "card-btn" + (owned ? " owned" : "") + (save.equipped === gun.id ? " equipped" : "");
+      btn.textContent = !owned ? "BUY" : save.equipped === gun.id ? "EQUIPPED" : "EQUIP";
+      btn.addEventListener("click", () => {
+        audio.unlock();
+        if (!owned) {
+          if (save.scrap < gun.cost) return;
+          save.scrap -= gun.cost;
+          save.owned.push(gun.id);
+        }
+        save.equipped = gun.id;
+        persist();
+        audio.ui();
+        renderArmory();
+      });
+      row.append(c, info, btn);
+      body.appendChild(row);
+    }
+  } else if (armoryTab === "upgrades") {
+    for (const up of UPGRADES) {
+      const lvl = save.upgrades[up.id] || 0;
+      const row = document.createElement("div");
+      row.className = "item";
+      const c = document.createElement("canvas");
+      c.width = 72; c.height = 40;
+      const g = c.getContext("2d");
+      g.fillStyle = "#0c0e11";
+      g.fillRect(0, 0, 72, 40);
+      g.fillStyle = "#8d4e34";
+      for (let i = 0; i < 3; i++) g.fillRect(12 + i * 16, 16, 10, 8);
+      g.fillStyle = "#c4a060";
+      for (let i = 0; i < lvl; i++) g.fillRect(12 + i * 16, 16, 10, 8);
+      const info = document.createElement("div");
+      info.innerHTML = `<h3>${up.name}</h3><p>${up.desc}</p><div class="meta">LEVEL ${lvl} / 3</div>`;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "card-btn";
+      const cost = upgradeCost(lvl);
+      btn.textContent = lvl >= 3 ? "MAX" : cost + " SCRAP";
+      btn.disabled = lvl >= 3;
+      btn.addEventListener("click", () => {
+        if (lvl >= 3 || save.scrap < cost) return;
+        save.scrap -= cost;
+        save.upgrades[up.id] = lvl + 1;
+        persist();
+        audio.unlock();
+        audio.ui();
+        renderArmory();
+      });
+      row.append(c, info, btn);
+      body.appendChild(row);
+    }
+  } else {
+    const groups = [
+      { title: "EVA SUIT", list: SUITS, owned: "ownedSuits", key: "suit" },
+      { title: "VISOR TINT", list: VISORS, owned: "ownedVisors", key: "visor" },
+      { title: "LAMP TINT", list: LAMPS, owned: "ownedLamps", key: "lampTint" },
+    ];
+    for (const group of groups) {
+      const head = document.createElement("p");
+      head.className = "fine";
+      head.textContent = group.title;
+      body.appendChild(head);
+      for (const item of group.list) {
+        const owned = save[group.owned].includes(item.id);
+        const row = document.createElement("div");
+        row.className = "item";
+        const c = document.createElement("canvas");
+        c.width = 72; c.height = 40;
+        if (group.key === "suit") drawSuitIcon(c, item.id, save.visor);
+        else if (group.key === "visor") drawSuitIcon(c, save.suit, item.id);
+        else {
+          const g = c.getContext("2d");
+          g.fillStyle = "#0c0e11";
+          g.fillRect(0, 0, 72, 40);
+          const col = item.id === "amber" ? "#e0b050" : item.id === "red" ? "#d05040" : item.id === "green" ? "#70d070" : "#e8e2d2";
+          g.fillStyle = col;
+          g.beginPath();
+          g.moveTo(10, 20);
+          g.lineTo(60, 8);
+          g.lineTo(60, 32);
+          g.closePath();
+          g.fill();
+        }
+        const info = document.createElement("div");
+        info.innerHTML = `<h3>${item.name}</h3><p>Rendered on the suit, visor, or beam.</p><div class="meta">${owned ? (save[group.key] === item.id ? "WORN" : "OWNED") : item.cost + " SCRAP"}</div>`;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "card-btn" + (owned ? " owned" : "");
+        btn.textContent = !owned ? "BUY" : save[group.key] === item.id ? "WORN" : "WEAR";
+        btn.addEventListener("click", () => {
+          audio.unlock();
+          if (!owned) {
+            if (save.scrap < item.cost) return;
+            save.scrap -= item.cost;
+            save[group.owned].push(item.id);
+          }
+          save[group.key] = item.id;
+          persist();
+          audio.ui();
+          renderArmory();
+        });
+        row.append(c, info, btn);
+        body.appendChild(row);
+      }
+    }
+  }
+}
+
+function syncTouch() {
+  const touch = game.input.touch;
+  document.getElementById("touch").classList.toggle("hidden", !(touch && game.getMode() === "play"));
+}
+
+function fitCanvas() {
+  const scale = Math.max(1, Math.floor(Math.min(window.innerWidth / 320, window.innerHeight / 180)));
+  canvas.style.width = `${320 * scale}px`;
+  canvas.style.height = `${180 * scale}px`;
+}
+
+function fitRotate() {
+  const portrait = window.innerHeight > window.innerWidth && window.innerWidth < 700;
+  document.getElementById("rotate").classList.toggle("hidden", !portrait);
+  fitCanvas();
+}
+
+document.getElementById("btn-deploy").addEventListener("click", () => {
+  audio.unlock();
+  audio.ui();
+  renderDecks();
+  show("screen-decks");
+});
+document.getElementById("btn-decks").addEventListener("click", () => {
+  audio.unlock();
+  renderDecks();
+  show("screen-decks");
+});
+document.getElementById("btn-armory").addEventListener("click", () => {
+  audio.unlock();
+  audio.ui();
+  renderArmory();
+  show("screen-armory");
+});
+document.getElementById("btn-mute").addEventListener("click", toggleMute);
+document.getElementById("btn-mute-pause").addEventListener("click", toggleMute);
+document.getElementById("btn-resume").addEventListener("click", () => game.setPaused(false));
+document.getElementById("btn-abort").addEventListener("click", () => game.showMenu());
+document.getElementById("btn-retry").addEventListener("click", () => {
+  audio.unlock();
+  game.startDeck(lastDeck);
+});
+document.getElementById("btn-dead-menu").addEventListener("click", () => game.showMenu());
+document.getElementById("btn-clear-menu").addEventListener("click", () => game.showMenu());
+document.getElementById("btn-pause").addEventListener("click", () => game.setPaused(true));
+
+document.querySelectorAll("[data-back]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    game.showMenu();
+    show("screen-title");
+  });
+});
+document.querySelectorAll(".tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    armoryTab = tab.dataset.tab;
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t === tab));
+    renderArmory();
+  });
+});
+
+// fix retry to remember deck
+let lastDeck = 1;
+const origStart = game.startDeck.bind(game);
+game.startDeck = (id, showcase) => {
+  lastDeck = id || lastDeck;
+  origStart(lastDeck, showcase);
+  syncTouch();
+};
+document.getElementById("btn-retry").onclick = () => {
+  audio.unlock();
+  game.startDeck(lastDeck);
+};
+
+window.addEventListener("resize", () => {
+  fitRotate();
+  syncTouch();
+});
+window.addEventListener("orientationchange", fitRotate);
+
+// seamless control switching
+window.addEventListener("pointerdown", (e) => {
+  audio.unlock();
+  if (e.pointerType === "touch") game.setTouch(true);
+  if (e.pointerType === "mouse") game.setTouch(false);
+  syncTouch();
+});
+
+muteLabel();
+fitRotate();
+fitCanvas();
+
+window.__HULL = {
+  game,
+  getSave: () => save,
+  setSave: (next) => { save = next; persist(); },
+  startDeck: (id) => game.startDeck(id),
+  stageShowcase: () => game.stageShowcase(),
+  openArmory: () => { renderArmory(); show("screen-armory"); },
+  openDecks: () => { renderDecks(); show("screen-decks"); },
+  menu: () => { game.showMenu(); show("screen-title"); },
+  errors: [],
+};
+
+window.addEventListener("error", (e) => {
+  window.__HULL.errors.push(String(e.message || e.error));
+});
+window.addEventListener("unhandledrejection", (e) => {
+  window.__HULL.errors.push(String(e.reason));
+});

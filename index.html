@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#07080a" />
+  <link rel="icon" href="data:," />
+  <title>HULL BREACH</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="view" width="320" height="180" aria-label="Hull Breach game view"></canvas>
+
+    <div id="hud" class="hidden" aria-hidden="true">
+      <div class="hud-top">
+        <div class="hud-block">
+          <div class="hud-label">SUIT</div>
+          <div class="bar"><i id="hp-fill"></i></div>
+          <div class="hud-label">STAMINA</div>
+          <div class="bar stam"><i id="stam-fill"></i></div>
+        </div>
+        <div class="hud-block hud-mid">
+          <div id="deck-name">DECK 01</div>
+          <div id="objective">Find the docking keycard</div>
+        </div>
+        <div class="hud-block hud-right">
+          <div id="weapon-name">MK-4 PISTOL</div>
+          <div id="ammo-read">8 / 16</div>
+          <div id="scrap-read">SCRAP 0</div>
+          <div id="kit-read">MED 0</div>
+        </div>
+      </div>
+      <div id="toast" class="hidden"></div>
+      <div id="prompt" class="hidden"></div>
+    </div>
+
+    <div id="touch" class="hidden" aria-hidden="true">
+      <div id="stick-move" class="stick"><div class="knob"></div></div>
+      <div id="stick-aim" class="stick"><div class="knob"></div></div>
+      <button type="button" class="tbtn fire" data-act="fire">FIRE</button>
+      <button type="button" class="tbtn" data-act="reload">RLD</button>
+      <button type="button" class="tbtn" data-act="interact">USE</button>
+      <button type="button" class="tbtn" data-act="light">LAMP</button>
+      <button type="button" class="tbtn" data-act="med">MED</button>
+      <button type="button" class="tbtn" data-act="swap">GUN</button>
+      <button type="button" class="tbtn sprint" data-act="sprint">RUN</button>
+    </div>
+
+    <section id="screen-title" class="screen">
+      <div class="title-card">
+        <p class="eyebrow">ORBITAL PLATFORM KEPLER-9 · CONTAINMENT FAILURE</p>
+        <h1>HULL<br />BREACH</h1>
+        <p class="tag">Slow horror on the dead decks. Limited rounds. Something still walks the vents.</p>
+        <div class="menu-col">
+          <button type="button" id="btn-deploy" class="menu-btn primary">DEPLOY</button>
+          <button type="button" id="btn-armory" class="menu-btn">ARMORY</button>
+          <button type="button" id="btn-decks" class="menu-btn">DECK SELECT</button>
+          <button type="button" id="btn-mute" class="menu-btn ghost">AUDIO ON</button>
+        </div>
+        <p class="fine">WASD move · mouse aim · click fire · R reload · E use · F lamp · H medkit · Shift sprint · 1-5 guns</p>
+      </div>
+    </section>
+
+    <section id="screen-decks" class="screen hidden">
+      <div class="panel wide">
+        <header class="panel-h">
+          <h2>DECK SELECT</h2>
+          <button type="button" class="menu-btn ghost small" data-back="title">BACK</button>
+        </header>
+        <div id="deck-list" class="deck-list"></div>
+      </div>
+    </section>
+
+    <section id="screen-armory" class="screen hidden">
+      <div class="panel wide">
+        <header class="panel-h">
+          <div>
+            <h2>ARMORY</h2>
+            <p id="armory-scrap" class="fine">SCRAP 0</p>
+          </div>
+          <button type="button" class="menu-btn ghost small" data-back="title">BACK</button>
+        </header>
+        <div class="tabs">
+          <button type="button" class="tab on" data-tab="guns">GUNS</button>
+          <button type="button" class="tab" data-tab="upgrades">UPGRADES</button>
+          <button type="button" class="tab" data-tab="cosmetics">COSMETICS</button>
+        </div>
+        <div id="armory-body" class="armory-body"></div>
+      </div>
+    </section>
+
+    <section id="screen-pause" class="screen hidden">
+      <div class="panel">
+        <h2>SUIT HOLD</h2>
+        <p class="fine">The deck is still listening.</p>
+        <div class="menu-col">
+          <button type="button" id="btn-resume" class="menu-btn primary">RESUME</button>
+          <button type="button" id="btn-abort" class="menu-btn">ABORT TO MENU</button>
+          <button type="button" id="btn-mute-pause" class="menu-btn ghost">AUDIO ON</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-dead" class="screen hidden">
+      <div class="panel">
+        <p class="eyebrow">VITALS FLAT</p>
+        <h2>SUIT BREACH</h2>
+        <p id="dead-copy" class="fine">The corridor keeps your last step.</p>
+        <div class="menu-col">
+          <button type="button" id="btn-retry" class="menu-btn primary">REDEPLOY DECK</button>
+          <button type="button" id="btn-dead-menu" class="menu-btn">MAIN MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-clear" class="screen hidden">
+      <div class="panel">
+        <p class="eyebrow">AIRLOCK CYCLED</p>
+        <h2>DECK CLEARED</h2>
+        <p id="clear-copy" class="fine"></p>
+        <div class="menu-col">
+          <button type="button" id="btn-clear-menu" class="menu-btn primary">RETURN TO MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="rotate" class="hidden">ROTATE TO LANDSCAPE</div>
+    <button type="button" id="btn-pause" class="pause-fab hidden" aria-label="Pause">II</button>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

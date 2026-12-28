@@ -1,0 +1,155 @@
+const KEY = "hullbreach_save_v1";
+
+export const GUNS = {
+  pistol: {
+    id: "pistol",
+    name: "MK-4 SECURITY PISTOL",
+    cost: 0,
+    mag: 8,
+    reserve: 16,
+    damage: 22,
+    rate: 0.42,
+    spread: 0.035,
+    reload: 1.45,
+    recoil: 2.4,
+    pellets: 1,
+    range: 210,
+    pierce: 1,
+    kick: 1.6,
+  },
+  shotgun: {
+    id: "shotgun",
+    name: "BREACH 12G SHOTGUN",
+    cost: 120,
+    mag: 5,
+    reserve: 10,
+    damage: 12,
+    rate: 0.95,
+    spread: 0.2,
+    reload: 2.35,
+    recoil: 6.2,
+    pellets: 7,
+    range: 120,
+    pierce: 1,
+    kick: 3.4,
+  },
+  smg: {
+    id: "smg",
+    name: "VEKTOR-9 SMG",
+    cost: 180,
+    mag: 24,
+    reserve: 48,
+    damage: 11,
+    rate: 0.1,
+    spread: 0.08,
+    reload: 1.75,
+    recoil: 1.5,
+    pellets: 1,
+    range: 170,
+    pierce: 1,
+    kick: 1.1,
+  },
+  carbine: {
+    id: "carbine",
+    name: "RIVET ASSAULT CARBINE",
+    cost: 260,
+    mag: 20,
+    reserve: 40,
+    damage: 16,
+    rate: 0.14,
+    spread: 0.045,
+    reload: 1.95,
+    recoil: 2.2,
+    pellets: 1,
+    range: 230,
+    pierce: 1,
+    kick: 1.8,
+  },
+  rail: {
+    id: "rail",
+    name: "HEAVY SLUG RAIL RIFLE",
+    cost: 400,
+    mag: 3,
+    reserve: 6,
+    damage: 78,
+    rate: 1.2,
+    spread: 0.012,
+    reload: 2.55,
+    recoil: 7.4,
+    pellets: 1,
+    range: 280,
+    pierce: 3,
+    kick: 4.2,
+  },
+};
+
+export const UPGRADES = [
+  { id: "lamp", name: "FLASHLIGHT BEAM", desc: "Longer throw and a slightly wider cone." },
+  { id: "armor", name: "SUIT ARMOR", desc: "Raises maximum suit integrity." },
+  { id: "handling", name: "WEAPON HANDLING", desc: "Faster reloads and steadier recovery." },
+  { id: "power", name: "FIREPOWER", desc: "Heavier hits from every issued weapon." },
+  { id: "meds", name: "MEDKIT CAPACITY", desc: "Carry more field dressings." },
+];
+
+export const SUITS = [
+  { id: "grey", name: "STATION GREY", cost: 0 },
+  { id: "orange", name: "EVA SAFETY ORANGE", cost: 60 },
+  { id: "hazmat", name: "HAZMAT YELLOW", cost: 60 },
+  { id: "black", name: "DEEP-SPACE BLACK", cost: 80 },
+  { id: "bio", name: "BIO-WHITE", cost: 80 },
+];
+
+export const VISORS = [
+  { id: "amber", name: "AMBER", cost: 0 },
+  { id: "red", name: "TACTICAL RED", cost: 40 },
+  { id: "nvg", name: "GREEN NVG", cost: 50 },
+  { id: "gold", name: "POLARIZED GOLD", cost: 50 },
+];
+
+export const LAMPS = [
+  { id: "white", name: "COLD WHITE", cost: 0 },
+  { id: "amber", name: "SODIUM AMBER", cost: 35 },
+  { id: "red", name: "EMERGENCY RED", cost: 35 },
+  { id: "green", name: "NVG GREEN", cost: 45 },
+];
+
+export function defaultSave() {
+  return {
+    scrap: 0,
+    owned: ["pistol"],
+    equipped: "pistol",
+    upgrades: { lamp: 0, armor: 0, handling: 0, power: 0, meds: 0 },
+    ownedSuits: ["grey"],
+    ownedVisors: ["amber"],
+    ownedLamps: ["white"],
+    suit: "grey",
+    visor: "amber",
+    lampTint: "white",
+    unlocked: [1],
+    cleared: [],
+    muted: false,
+    seenHelp: false,
+  };
+}
+
+export function loadSave() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return defaultSave();
+    const data = { ...defaultSave(), ...JSON.parse(raw) };
+    data.upgrades = { ...defaultSave().upgrades, ...(data.upgrades || {}) };
+    if (!Array.isArray(data.owned) || !data.owned.includes("pistol")) data.owned = ["pistol", ...(data.owned || [])];
+    if (!data.owned.includes(data.equipped)) data.equipped = "pistol";
+    return data;
+  } catch {
+    return defaultSave();
+  }
+}
+
+export function writeSave(data) {
+  localStorage.setItem(KEY, JSON.stringify(data));
+}
+
+export function upgradeCost(level) {
+  return 45 + level * 40;
+}
