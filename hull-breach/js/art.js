@@ -186,6 +186,28 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
         rect(ctx, x + 2, y + 4, 3, TILE - 8, "#243038");
         rect(ctx, x + 3, y + 4, 1, TILE - 8, "#4a5660");
       }
+      if (n % 9 === 2) {
+        rect(ctx, x + 6, y + 8, 14, 10, "#141a20");
+        rect(ctx, x + 7, y + 9, 12, 1, "#3a4650");
+        rect(ctx, x + 16, y + 12, 3, 5, "#0b0d10");
+        rect(ctx, x + 8, y + 16, 6, 1, PAL.rustMid);
+      }
+      if (n % 13 === 4) {
+        rect(ctx, x + 4, y + 18, 16, 8, "#2a1c16");
+        rect(ctx, x + 5, y + 19, 14, 2, "#5a3d2e");
+        rect(ctx, x + 6, y + 22, 12, 1, "#3a271f");
+      }
+      if (n % 15 === 6 && ty < map.h - 1 && tileAt(map, tx, ty + 1) === T.FLOOR) {
+        rect(ctx, x + 3, y + 20, 18, 7, "#241810");
+        rect(ctx, x + 4, y + 21, 16, 2, "#4a3428");
+        rect(ctx, x + 14, y + 18, 6, 4, "#3a271f");
+      }
+      if (ty > 0 && tileAt(map, tx, ty - 1) !== T.WALL && n % 10 === 1) {
+        rect(ctx, x + 8, y + 6, 12, 8, "#1a1410");
+        rect(ctx, x + 9, y + 7, 10, 2, "#8a6a30");
+        rect(ctx, x + 9, y + 10, 10, 2, "#1a1410");
+        rect(ctx, x + 11, y + 8, 2, 2, "#c9a05a");
+      }
       if (ty > 0 && tileAt(map, tx, ty - 1) === T.WALL) {
         rect(ctx, x, y, TILE, 12, "#1c1814");
         rect(ctx, x, y + 1, TILE, 3, "#4a5560");
