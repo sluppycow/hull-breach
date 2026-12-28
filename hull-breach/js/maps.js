@@ -1,4 +1,4 @@
-export const TILE = 16;
+export const TILE = 32;
 
 export const T = {
   VOID: 0,
@@ -103,13 +103,13 @@ function parseDeck(def) {
           break;
         case "*":
           tile = T.AIR;
-          lights.push({ x: cx, y: y * TILE + 6, phase: (x * 13 + y * 7) % 10 });
+          lights.push({ x: cx, y: y * TILE + 12, phase: (x * 13 + y * 7) % 10 });
           break;
         case "C":
           tile = T.AIR;
           notes.push({
             x: cx,
-            y: stand - 10,
+            y: stand - 20,
             text: (def.logs && def.logs[(x + y) % def.logs.length]) || def.note,
           });
           props.push({ kind: "console", x: cx, y: stand });
@@ -125,12 +125,12 @@ function parseDeck(def) {
         case "B":
           tile = T.AIR;
           props.push({ kind: "crate", x: cx, y: stand });
-          pickups.push({ kind: "crate", x: cx, y: stand - 8, taken: false, loot: ((x + y) % 2) ? "ammo" : "scrap" });
+          pickups.push({ kind: "crate", x: cx, y: stand - 16, taken: false, loot: ((x + y) % 2) ? "ammo" : "scrap" });
           break;
         case "N":
           tile = T.AIR;
           props.push({ kind: "locker", x: cx, y: stand });
-          pickups.push({ kind: "locker", x: cx, y: stand - 10, taken: false, loot: ((x * 3 + y) % 2) ? "med" : "scrap" });
+          pickups.push({ kind: "locker", x: cx, y: stand - 20, taken: false, loot: ((x * 3 + y) % 2) ? "med" : "scrap" });
           break;
         case "X":
           tile = T.AIR;
@@ -138,23 +138,23 @@ function parseDeck(def) {
           break;
         case "K":
           tile = T.AIR;
-          pickups.push({ kind: "key", x: cx, y: stand - 6, taken: false });
+          pickups.push({ kind: "key", x: cx, y: stand - 12, taken: false });
           break;
         case "P":
           tile = T.AIR;
-          pickups.push({ kind: "cell", x: cx, y: stand - 6, taken: false });
+          pickups.push({ kind: "cell", x: cx, y: stand - 12, taken: false });
           break;
         case "A":
           tile = T.AIR;
-          pickups.push({ kind: "ammo", x: cx, y: stand - 6, taken: false });
+          pickups.push({ kind: "ammo", x: cx, y: stand - 12, taken: false });
           break;
         case "M":
           tile = T.AIR;
-          pickups.push({ kind: "med", x: cx, y: stand - 6, taken: false });
+          pickups.push({ kind: "med", x: cx, y: stand - 12, taken: false });
           break;
         case "S":
           tile = T.AIR;
-          pickups.push({ kind: "scrap", x: cx, y: stand - 6, taken: false, amount: 12 + ((x * 3 + y) % 9) });
+          pickups.push({ kind: "scrap", x: cx, y: stand - 12, taken: false, amount: 12 + ((x * 3 + y) % 9) });
           break;
         case "1":
           tile = T.AIR;

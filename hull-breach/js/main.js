@@ -199,9 +199,9 @@ function syncTouch() {
 }
 
 function fitCanvas() {
-  const scale = Math.max(1, Math.floor(Math.min(window.innerWidth / 422, window.innerHeight / 195)));
-  canvas.style.width = `${422 * scale}px`;
-  canvas.style.height = `${195 * scale}px`;
+  const scale = Math.max(1, Math.floor(Math.min(window.innerWidth / 844, window.innerHeight / 390)));
+  canvas.style.width = `${844 * scale}px`;
+  canvas.style.height = `${390 * scale}px`;
 }
 
 function fitRotate() {
@@ -299,6 +299,8 @@ window.__HULL = {
   stageMedbay: () => game.stageMedbay(),
   stageBrute: () => game.stageBrute(),
   stageLineup: () => game.stageLineup(),
+  poseAim: (angle) => game.poseAim(angle),
+  setFullLight: (v) => game.setFullLight(v),
   openArmory: () => { renderArmory(); show("screen-armory"); },
   openDecks: () => { renderDecks(); show("screen-decks"); },
   menu: () => { game.showMenu(); show("screen-title"); },
