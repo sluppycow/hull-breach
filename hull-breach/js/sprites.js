@@ -593,7 +593,7 @@ function drawSpecialist(p, cosmetics, time) {
   if (dead) pitch = 0.85 * crumple;
   const tuck = Math.max(0, Math.min(0.78, p.gunTuck || 0));
 
-  const buf = makeBuf(188, 128);
+  const buf = makeBuf(188, 156);
   const ox = 72;
   const feet = 118;
   const suit = [pal.s, pal.d, pal.m, pal.l];
@@ -605,10 +605,27 @@ function drawSpecialist(p, cosmetics, time) {
   const mantle = Math.max(0, Math.min(1, p.mantle || 0));
   const step = Math.max(0, Math.min(1, p.step || 0));
   const reloadTilt = reload > 0 && reload < 1 ? Math.sin(reload * Math.PI) : 0;
-  const lean = 2.2 + pitch * 3.2 + (moving ? Math.sin(phase) * 0.4 : 0) + (p.recoil || 0) * 0.55 + (p.lean || 0) * 1.6 + stumble * 2.2 - tuck * 1.2 + reloadTilt * 1.4 - mantle * 2.2;
+  const climbU = mantle;
+  const climbH = Math.max(14, p.climbH || 28);
+  const climbLift = Math.max(0, p.climbLift || 0);
+  const climbLip = feet - Math.max(4, climbH - climbLift);
+  const climbReach = Math.max(4, Math.min(30, p.climbReach == null ? 14 : p.climbReach));
+  const lean = 2.2 + pitch * 3.2 + (moving ? Math.sin(phase) * 0.4 : 0) + (p.recoil || 0) * 0.55 + (p.lean || 0) * 1.6 + stumble * 2.2 - tuck * 1.2 + reloadTilt * 1.4 + (climbU > 0 && climbU < 0.64 ? 3.4 : 0);
   // Armored soldier: shorter legs, taller torso. Chest stays near the old aim height.
-  const hipY = feet - (crouch ? 17 : 27) + bob + crumple * 12 + land * 3.2 - mantle * 8 - step * 3;
-  const chestY = hipY - (crouch ? 17 : 24) + crumple * 8 + pitch * 1.6 + land * 1.4 + reloadTilt * 2.2;
+  let hipY = feet - (crouch ? 17 : 27) + bob + crumple * 12 + land * 3.2 - step * 3;
+  let chestY = hipY - (crouch ? 17 : 24) + crumple * 8 + pitch * 1.6 + land * 1.4 + reloadTilt * 2.2;
+  if (climbU > 0 && !dead) {
+    if (climbU < 0.4) {
+      hipY += 6;
+      chestY += 5;
+    } else if (climbU < 0.64) {
+      hipY += 8;
+      chestY += 2;
+    } else if (climbU < 0.84) {
+      hipY += 6;
+      chestY += 2;
+    }
+  }
   const hipX = ox + lean * 0.16;
   const chestX = ox + lean;
 
@@ -626,12 +643,37 @@ function drawSpecialist(p, cosmetics, time) {
     farFoot.y = feet;
     nearFoot.y = feet;
   }
+  if (climbU > 0 && !dead) {
+    if (climbU < 0.4) {
+      farFoot.x = hipX - 6;
+      farFoot.y = feet;
+      nearFoot.x = hipX + 7;
+      nearFoot.y = feet;
+    } else if (climbU < 0.64) {
+      const kick = Math.sin(climbU * 36) * 4.2;
+      farFoot.x = hipX - 8 + kick;
+      farFoot.y = Math.min(buf.h - 5, feet + 10 + Math.abs(kick));
+      nearFoot.x = hipX + 1 - kick;
+      nearFoot.y = Math.min(buf.h - 5, feet + 14);
+    } else if (climbU < 0.84) {
+      const swing = (climbU - 0.64) / 0.2;
+      nearFoot.x = hipX + 12 + swing * 6;
+      nearFoot.y = climbLip - 1;
+      farFoot.x = hipX - 7;
+      farFoot.y = Math.min(buf.h - 5, feet + 13);
+    } else {
+      farFoot.x = hipX - 6;
+      farFoot.y = feet;
+      nearFoot.x = hipX + 8;
+      nearFoot.y = feet;
+    }
+  }
   if (dead) {
     farFoot.x = ox - 12; farFoot.y = feet;
     nearFoot.x = ox + 14; nearFoot.y = feet;
   }
-  const thigh = crouch ? 9.5 : 12;
-  const shin = crouch ? 8.5 : 11;
+  const thigh = climbU > 0.4 ? 15 : crouch ? 9.5 : 12;
+  const shin = climbU > 0.4 ? 14 : crouch ? 8.5 : 11;
   const farHip = { x: hipX - 1.2, y: hipY + 1 };
   const nearHip = { x: hipX + 1.4, y: hipY + 1 };
   const farKnee = solveIK(farHip.x, farHip.y, farFoot.x + 1, farFoot.y - 6, thigh, shin, -1);
@@ -720,7 +762,7 @@ function drawSpecialist(p, cosmetics, time) {
   const shoulderY = chestY + 6 + pitch * 2.2;
   const kick = (p.recoil || 0) * 0.9;
   if (reload > 0 && reload < 1) pitch += 0.85 * reloadTilt;
-  if (mantle > 0) pitch += 0.35 * Math.sin(mantle * Math.PI);
+  if (mantle > 0) pitch = 0.42;
   const gripDist = (9.2 - kick) * (1 - tuck * 0.58);
   let handX = shoulderX + Math.cos(pitch) * gripDist;
   let handY = shoulderY + Math.sin(pitch) * gripDist + 2.6 + (dead ? crumple * 10 : 0);
@@ -750,11 +792,25 @@ function drawSpecialist(p, cosmetics, time) {
     }
   }
   if (mantle > 0 && !dead) {
-    const reach = Math.sin(mantle * Math.PI);
-    handX = chestX + 12 + reach * 10;
-    handY = chestY + 8 - reach * 4;
-    supportX = chestX + 6 + reach * 8;
-    supportY = chestY + 12 - reach * 2;
+    const u = mantle;
+    if (u < 0.18) {
+      const t = 0.45 + 0.55 * (u / 0.18);
+      handX = chestX + 8 + t * (climbReach - 2);
+      handY = chestY + 10 - t * (chestY + 10 - climbLip);
+      supportX = chestX + 4 + t * (climbReach - 7);
+      supportY = chestY + 14 - t * (chestY + 14 - (climbLip + 2));
+    } else if (u < 0.84) {
+      handX = ox + climbReach;
+      handY = climbLip;
+      supportX = ox + climbReach - 6;
+      supportY = climbLip + 1;
+    } else {
+      const t = (u - 0.84) / 0.16;
+      handX = ox + climbReach + (chestX + 10 - (ox + climbReach)) * t;
+      handY = climbLip + (chestY + 12 - climbLip) * t;
+      supportX = ox + climbReach - 6 + (chestX + 4 - (ox + climbReach - 6)) * t;
+      supportY = climbLip + 1 + (chestY + 14 - climbLip) * t;
+    }
   }
   const rearShoulder = { x: shoulderX - 5, y: shoulderY + 3 };
   const frontShoulder = { x: shoulderX + 1, y: shoulderY + 2 };
@@ -856,7 +912,7 @@ export function drawPlayer(ctx, p, cosmetics, time) {
   const pitchKey = Math.round(localPitch(p.aim || 0, face) * 28);
   const walkKey = p.moving ? Math.round((((p.walk || 0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) * 10) : 0;
   const led = (time % 2.4) < 0.16 ? 1 : 0;
-  const key = ["p27", cosmetics.suit, cosmetics.visor, p.gun || "pistol", pitchKey, walkKey, p.crouch ? 1 : 0, p.moving ? 1 : 0, p.backpedal ? 1 : 0, p.limp || p.hp < p.maxHp * 0.38 ? 1 : 0, p.hp < p.maxHp * 0.5 ? 1 : 0, Math.round((p.recoil || 0) * 2), Math.round((p.crumple || 0) * 6), Math.round((p.gunTuck || 0) * 8), Math.round((p.lean || 0) * 4), Math.round((p.land || 0) * 4), Math.round((p.stumble || 0) * 3), Math.round((p.reload || 0) * 16), Math.round((p.mantle || 0) * 12), Math.round((p.step || 0) * 6), led].join(":");
+  const key = ["p28", cosmetics.suit, cosmetics.visor, p.gun || "pistol", pitchKey, walkKey, p.crouch ? 1 : 0, p.moving ? 1 : 0, p.backpedal ? 1 : 0, p.limp || p.hp < p.maxHp * 0.38 ? 1 : 0, p.hp < p.maxHp * 0.5 ? 1 : 0, Math.round((p.recoil || 0) * 2), Math.round((p.crumple || 0) * 6), Math.round((p.gunTuck || 0) * 8), Math.round((p.lean || 0) * 4), Math.round((p.land || 0) * 4), Math.round((p.stumble || 0) * 3), Math.round((p.reload || 0) * 16), Math.round((p.mantle || 0) * 16), Math.round(p.climbH || 0), Math.round(p.climbLift || 0), Math.round(p.climbReach || 0), Math.round((p.step || 0) * 6), led].join(":");
   const built = cachedPose(key, () => drawSpecialist(p, cosmetics, time));
   const dx = Math.round(p.x) - (face > 0 ? built.ox : built.canvas.width - built.ox);
   const dy = Math.round(p.y) - built.oy;
@@ -870,7 +926,32 @@ export function drawPlayer(ctx, p, cosmetics, time) {
   let handY = dy + built.handY;
   let supportX = face > 0 ? dx + built.supportX : dx + built.canvas.width - built.supportX;
   let supportY = dy + built.supportY;
-  if ((p.crumple || 0) < 0.7) {
+  const climbing = (p.mantle || 0) > 0 && (p.crumple || 0) < 0.7;
+  if (climbing) {
+    const pal = suitOf(cosmetics.suit);
+    const hx = Math.round(p.x - face * 8);
+    const hy = Math.round(p.y - 22);
+    ctx.fillStyle = "#0b0d10";
+    ctx.fillRect(hx - 1, hy, 4, 7);
+    ctx.fillStyle = pal.d;
+    ctx.fillRect(hx, hy + 1, 2, 5);
+    if (p.lamp) {
+      ctx.fillStyle = "#efe2b8";
+      ctx.fillRect(Math.round(p.x + face * 3), Math.round(p.y - 40), 2, 2);
+    }
+    const glove = (x, y, lit) => {
+      const gx = Math.round(x);
+      const gy = Math.round(y);
+      ctx.fillStyle = "#0b0d10";
+      ctx.fillRect(gx - 3, gy - 3, 7, 6);
+      ctx.fillStyle = lit ? pal.l : pal.m;
+      ctx.fillRect(gx - 2, gy - 2, 5, 4);
+      ctx.fillStyle = pal.h;
+      ctx.fillRect(gx - 1, gy - 1, 2, 1);
+    };
+    glove(handX, handY, false);
+    glove(supportX, supportY, true);
+  } else if ((p.crumple || 0) < 0.7) {
     drawGunRotated(ctx, p.gun || "pistol", handX, handY, aim, p.recoil || 0);
     const pal = suitOf(cosmetics.suit);
     const glove = (x, y, lit) => {
@@ -916,6 +997,26 @@ export function drawPlayer(ctx, p, cosmetics, time) {
       ctx.fillRect(Math.round(lx), Math.round(ly), 2, 2);
     }
   }
+  return { handX, handY, supportX, supportY, climbing };
+}
+
+export function drawClimbGrip(ctx, grip, cosmetics) {
+  if (!grip) return;
+  const pal = suitOf(cosmetics.suit);
+  const glove = (x, y, lit) => {
+    const gx = Math.round(x);
+    const gy = Math.round(y);
+    ctx.fillStyle = "#0b0d10";
+    ctx.fillRect(gx - 3, gy - 3, 7, 6);
+    ctx.fillStyle = lit ? pal.l : pal.m;
+    ctx.fillRect(gx - 2, gy - 2, 5, 4);
+    ctx.fillStyle = pal.h;
+    ctx.fillRect(gx - 1, gy - 1, 2, 1);
+    ctx.fillStyle = "#efe2b8";
+    ctx.fillRect(gx, gy, 1, 1);
+  };
+  glove(grip.handX, grip.handY, false);
+  glove(grip.supportX, grip.supportY, true);
 }
 
 function meatHash(x, y, seed) {
@@ -1392,6 +1493,30 @@ export function drawProp(ctx, prop, time) {
       return buf;
     });
     ctx.drawImage(canvas, x - 9, y - 29);
+    return;
+  }
+  if (prop.kind === "climbbox") {
+    const canvas = propCanvas(() => {
+      const buf = makeBuf(24, 30);
+      box(buf, 2, 2, 20, 26, "#1a1612");
+      box(buf, 3, 3, 18, 24, "#6a4a32");
+      box(buf, 3, 3, 18, 3, "#c4a060");
+      box(buf, 3, 3, 3, 24, "#8a6240");
+      box(buf, 18, 6, 3, 21, "#3a271c");
+      box(buf, 5, 12, 14, 2, "#3a271c");
+      box(buf, 5, 20, 14, 2, "#3a271c");
+      box(buf, 10, 8, 4, 4, "#2a1c14");
+      put(buf, 11, 9, "#efe2b8");
+      put(buf, 5, 5, "#d8c48a");
+      put(buf, 18, 5, "#8a7040");
+      put(buf, 6, 24, "#2a1810");
+      put(buf, 16, 16, "#4a1014");
+      outline(buf);
+      return buf;
+    });
+    ctx.fillStyle = "#050608";
+    ctx.fillRect(x - 11, y - 1, 22, 2);
+    ctx.drawImage(canvas, x - 12, y - 29);
     return;
   }
   if (prop.kind === "console") {

@@ -106,12 +106,41 @@ body.cursor-hand, body.cursor-hand * { cursor: var(--cur-hand), pointer; }
 
 .title-screen .title-card {
   width: min(420px, 62%);
-  margin-top: 36px;
+  margin-top: 168px;
   background: transparent;
   border: 0;
   box-shadow: none;
   padding: 8px 0 0;
 }
+.sr-logo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.menu-btn .menu-ico {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  margin-right: 8px;
+  image-rendering: pixelated;
+  background: #1a120e;
+  box-shadow: inset 0 0 0 1px #3a3020;
+  position: relative;
+}
+.menu-btn span { flex: 1; }
+.ico-deploy::before, .ico-loadout::before, .ico-settings::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  background: #c4a060;
+}
+.ico-deploy::before { clip-path: polygon(20% 10%, 80% 50%, 20% 90%); background: #e8a070; }
+.ico-loadout::before { clip-path: polygon(20% 20%, 80% 20%, 80% 45%, 55% 45%, 55% 80%, 20% 80%); }
+.ico-settings::before { clip-path: polygon(35% 0, 65% 0, 70% 25%, 100% 35%, 100% 65%, 70% 75%, 65% 100%, 35% 100%, 30% 75%, 0 65%, 0 35%, 30% 25%); }
+.menu-btn:hover .menu-ico { box-shadow: inset 0 0 0 1px #efe2b8, 0 0 0 1px #7a181e; }
+.menu-btn:active .menu-ico { transform: translate(1px, 1px); }
 
 .panel.wide { width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; }
 
@@ -597,7 +626,7 @@ h2 {
 }
 
 @media (max-height: 430px) {
-  .title-screen .title-card { margin-top: 22px; width: min(380px, 58%); }
+  .title-screen .title-card { margin-top: 108px; width: min(380px, 58%); }
   h1 { font-size: 40px; }
   h2 { font-size: 16px; }
   .tag, .fine { font-size: 11px; margin-top: 4px; }
@@ -650,14 +679,92 @@ h2 {
   color: var(--dim);
 }
 .settings-grid label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
-.settings-grid input[type="range"] { width: 100%; accent-color: #c4a060; }
-.settings-grid select {
+.settings-grid input.native-hidden,
+.settings-grid select.native-hidden {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.px-slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 22px;
+  cursor: pointer;
+}
+.px-track {
+  position: relative;
+  height: 12px;
+  background: #0c1014;
+  border: 1px solid #38424D;
+  box-shadow: inset 1px 1px 0 #050608, inset -1px -1px 0 #2a333c;
+}
+.px-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: repeating-linear-gradient(90deg, #8a6230 0 4px, #c4a060 4px 6px);
+}
+.px-knob {
+  position: absolute;
+  top: -3px;
+  width: 10px;
+  height: 16px;
+  margin-left: -5px;
+  background: #d8c48a;
+  border: 1px solid #3a2a18;
+  box-shadow: inset 1px 1px 0 #efe2b8, 1px 1px 0 #1a100c;
+}
+.px-val { color: #efe6d6; font-size: 11px; min-width: 28px; text-align: right; }
+.px-select {
   font-family: inherit;
   color: var(--text);
   background: #101419;
   border: 1px solid #38424D;
   min-height: 32px;
+  text-align: left;
+  padding: 6px 8px;
+  letter-spacing: 0.08em;
+  box-shadow: inset 1px 1px 0 #4a5560, 2px 2px 0 #050608;
+  cursor: pointer;
 }
+.px-select::after { content: " ▾"; color: #c4a060; }
+.px-menu {
+  display: none;
+  flex-direction: column;
+  border: 1px solid #38424D;
+  background: #0c1014;
+}
+.px-menu.open { display: flex; }
+.px-menu button {
+  font-family: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #242c34;
+  text-align: left;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+.px-menu button.on, .px-menu button:hover { background: #2a241c; color: #f0e2c4; }
+.px-check {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  border: 1px solid #38424D;
+  background: #0c1014;
+  box-shadow: inset 1px 1px 0 #050608;
+  cursor: pointer;
+  padding: 0;
+}
+.px-check.on {
+  background: #3a2a18;
+  box-shadow: inset 0 0 0 2px #0c1014, inset 0 0 0 4px #c4a060;
+}
+.settings-grid label { position: relative; }
 body.left-hand #stick-move { left: auto; right: calc(14px + var(--safe-r)); }
 body.left-hand #stick-aim { right: auto; left: calc(14px + var(--safe-l)); }
 body.left-hand .tbtn.crouch, body.left-hand .tbtn.jump { right: auto; left: calc(126px + var(--safe-l)); }

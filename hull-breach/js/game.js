@@ -8,7 +8,7 @@ import {
 import {
   drawColumn, drawDoor, drawProp, drawCorpse, drawPickup, drawPlayer, drawMonster,
   bakeMapLayer, drawLiveTiles, drawStationBackdrop, drawBlood, drawCrashScene,
-  drawCasing, drawGunIcon, drawEyeGlints, drawTitleScene, LAMP_PAL, PLAYER_H, gunLength,
+  drawCasing, drawGunIcon, drawEyeGlints, drawTitleScene, drawClimbGrip, LAMP_PAL, PLAYER_H, gunLength,
 } from "./art.js";
 
 let VIEW_W = 640;
@@ -133,6 +133,7 @@ function monsterHp(type) {
     gurney: { hw: 16, h: 15, mode: "step" },
     panel: { hw: 8, h: 16, mode: "step" },
     console: { hw: 10, h: 17, mode: "mantle" },
+    climbbox: { hw: 11, h: 28, mode: "mantle" },
     rock: { hw: 12, h: 20, mode: "mantle" },
     fungus: { hw: 8, h: 18, mode: "mantle" },
     locker: { hw: 9, h: 29, mode: "mantle" },
@@ -217,6 +218,7 @@ export function createGame(canvas, audio, getSave, persist) {
   let camSmoothY = null;
   let frameDt = 0.016;
   let stairJumpBlock = false;
+  let climbSpaceLock = false;
   let crashT = 0;
   let crashSkipLock = 0;
   let crashAlarm = 0;
@@ -775,6 +777,12 @@ export function createGame(canvas, audio, getSave, persist) {
   }
 
   function lampOrigin() {
+    if (player.mantleT > 0) {
+      return {
+        x: player.x + (player.face || 1) * 6,
+        y: player.y - 38,
+      };
+    }
     const len = gunLength(player.gun) * 0.62;
     const tuck = player.gunTuck || 0;
     const reach = (10 + len) * (1 - tuck * 0.55);
@@ -1208,6 +1216,87 @@ export function createGame(canvas, audio, getSave, persist) {
     return best;
   }
 
+  function ledgeAhead(dir) {
+    if (!map || !dir || !player || nearStair()) return null;
+    const probe = player.x + dir * 16;
+    const here = playerFloorY(player.x, player.y);
+    const there = floorYAt(probe, player.y - 24);
+    const rise = here - there;
+    if (rise < 18 || rise > 44) return null;
+    const landX = probe + dir * 10;
+    if (!clearStand(landX, there)) return null;
+    const face = dir > 0 ? player.x + 8 : player.x - 8;
+    return {
+      x0: dir > 0 ? face : face - 8,
+      x1: dir > 0 ? face + 8 : face,
+      y0: there,
+      y1: here,
+      h: rise,
+      ledge: true,
+      landX,
+      landY: there,
+    };
+  }
+
+  function climbTarget(dir) {
+    return mantleAhead(dir) || ledgeAhead(dir);
+  }
+
+  function climbEase(t) {
+    const u = Math.max(0, Math.min(1, t));
+    return u * u * (3 - 2 * u);
+  }
+
+  function applyClimbPose(u) {
+    const dir = player.climbDir || 1;
+    const box = player.climbBox;
+    if (!box) return;
+    const floor = player.mantleFromY;
+    const nearX = dir > 0 ? box.x0 - 11 : box.x1 + 11;
+    const lipX = dir > 0 ? box.x0 + 2 : box.x1 - 2;
+    const topX = (box.x0 + box.x1) * 0.5;
+    const farX = player.mantleToX;
+    const hangY = floor - Math.min(18, Math.max(12, box.h - 10));
+    let x = player.x;
+    let y = player.y;
+    if (u < 0.18) {
+      const t = climbEase(u / 0.18);
+      x = player.mantleFromX + (nearX - player.mantleFromX) * t;
+      y = floor;
+    } else if (u < 0.4) {
+      x = nearX;
+      y = floor;
+    } else if (u < 0.64) {
+      const t = climbEase((u - 0.4) / 0.24);
+      x = nearX + (lipX - nearX) * t * 0.45;
+      y = floor + (hangY - floor) * t;
+    } else if (u < 0.84) {
+      const t = climbEase((u - 0.64) / 0.2);
+      const fromX = nearX + (lipX - nearX) * 0.45;
+      x = fromX + (lipX + dir * 4 - fromX) * t;
+      y = hangY;
+    } else {
+      const t = climbEase((u - 0.84) / 0.16);
+      const fromX = lipX + dir * 4;
+      x = fromX + (farX - fromX) * t;
+      y = hangY + (player.mantleToY - hangY) * t;
+    }
+    player.x = x;
+    player.y = y;
+    player.climbH = box.h;
+    player.climbLift = Math.max(0, floor - y);
+    // Keep both hands on the near lip until the leg comes over.
+    const lipHold = u < 0.8;
+    player.climbReach = lipHold
+      ? (dir > 0 ? (box.x0 + 2 - x) : (x - (box.x1 - 2)))
+      : 12;
+    player.face = dir;
+    player.aim = dir > 0 ? 0.42 : Math.PI - 0.42;
+    player.mantle = u;
+    player.vx = 0;
+    player.vy = 0;
+  }
+
   function clearStand(x, y) {
     if (x < 24 || x > map.pxW - 24) return false;
     const h = bodyH();
@@ -1215,24 +1304,34 @@ export function createGame(canvas, audio, getSave, persist) {
   }
 
   function beginMantle(box, dir) {
-    const landX = dir > 0 ? box.x1 + 12 : box.x0 - 12;
-    const landY = playerFloorY(landX, player.y);
+    let landX = box.landX != null ? box.landX : (dir > 0 ? box.x1 + 12 : box.x0 - 12);
+    let landY = box.landY != null ? box.landY : playerFloorY(landX, player.y);
     if (!clearStand(landX, landY)) {
-      const backX = dir > 0 ? box.x0 - 12 : box.x1 + 12;
-      player.x = backX;
-      player.vx = 0;
-      return false;
+      const topX = (box.x0 + box.x1) * 0.5;
+      if (!box.ledge && clearStand(topX, box.y0)) {
+        landX = topX;
+        landY = box.y0;
+      } else {
+        const backX = dir > 0 ? box.x0 - 12 : box.x1 + 12;
+        player.x = backX;
+        player.vx = 0;
+        return false;
+      }
     }
     player.mantleT = 0.001;
-    player.mantleDur = 0.42 + Math.min(0.22, box.h / 180);
+    player.mantleDur = Math.max(0.62, Math.min(0.9, 0.68 + box.h / 220));
     player.mantleFromX = player.x;
     player.mantleFromY = player.y;
     player.mantleToX = landX;
     player.mantleToY = landY;
-    player.mantlePeak = Math.max(10, box.h * 0.55);
+    player.climbDir = dir;
+    player.climbBox = box;
+    player.climbProp = box.prop || null;
+    player.climbLedge = !!box.ledge;
     player.vx = 0;
     player.vy = 0;
     player.onGround = false;
+    applyClimbPose(0.001);
     audio.mantle();
     return true;
   }
@@ -1393,33 +1492,36 @@ export function createGame(canvas, audio, getSave, persist) {
 
     const jumpPressed = input.jump || ((keys.has("KeyW") || keys.has("ArrowUp")) && !onLadder() && !stair && !player.usingStairs && !stairJumpBlock);
     const mantleDir = ix || player.face || 1;
-    const mantleBox = player.onGround && !player.crouch && !player.climbing ? mantleAhead(mantleDir) : null;
+    const mantleBox = player.onGround && !player.crouch && !player.climbing ? climbTarget(mantleDir) : null;
+    const spaceClimb = keys.has("Space") && mantleBox && player.jumpLock <= 0;
     if (player.mantleT > 0) {
-      player.mantleT += dt;
+      if (!player.climbFreeze) player.mantleT += dt;
       const u = Math.min(1, player.mantleT / player.mantleDur);
-      player.mantle = u;
-      player.x = player.mantleFromX + (player.mantleToX - player.mantleFromX) * u;
-      const arc = Math.sin(u * Math.PI) * player.mantlePeak;
-      player.y = player.mantleFromY + (player.mantleToY - player.mantleFromY) * u - arc;
-      player.vx = (player.mantleToX - player.mantleFromX) / player.mantleDur * 0.45;
-      player.vy = 0;
+      applyClimbPose(u);
       input.jump = false;
-      if (u >= 1) {
+      if (u >= 1 && !player.climbFreeze) {
         player.x = player.mantleToX;
-        player.y = playerFloorY(player.x, player.mantleToY);
+        player.y = player.mantleToY;
         player.mantleT = 0;
         player.mantle = 0;
+        player.climbH = 0;
+        player.climbLift = 0;
+        player.climbReach = 0;
+        player.climbProp = null;
+        player.climbBox = null;
+        player.climbLedge = false;
         player.onGround = true;
         player.vy = 0;
         player.vx = 0;
       }
     } else {
-    if (jumpPressed && mantleBox && player.jumpLock <= 0) {
+    if ((jumpPressed || spaceClimb) && mantleBox && player.jumpLock <= 0) {
       beginMantle(mantleBox, mantleDir);
       player.jumpLock = 0.28;
       input.jump = false;
       keys.delete("KeyW");
       keys.delete("ArrowUp");
+      if (spaceClimb) climbSpaceLock = true;
     } else if (jumpPressed && player.onGround && !player.climbing && player.jumpLock <= 0 && !player.crouch) {
       player.vy = legsBroken() ? -170 : -302;
       player.onGround = false;
@@ -1446,7 +1548,7 @@ export function createGame(canvas, audio, getSave, persist) {
     if (!blockedMove) player.x = nx;
     else {
       const dir = ix || Math.sign(player.vx) || player.face;
-      const box = player.onGround && !player.crouch ? mantleAhead(dir) : null;
+      const box = player.onGround && !player.crouch ? climbTarget(dir) : null;
       if (!(box && beginMantle(box, dir))) player.vx = 0;
     }
 
@@ -1606,7 +1708,9 @@ export function createGame(canvas, audio, getSave, persist) {
     if (!player.guns[player.gun] || player.guns[player.gun].reloading <= 0) player.reload = 0;
 
     updateAimFire();
-    if (input.fire || input.fireQueued || keys.has("Space")) fire();
+    if (!keys.has("Space")) climbSpaceLock = false;
+    const climbBusy = player.mantleT > 0 || climbSpaceLock || (player.onGround && climbTarget(player.face || 1));
+    if (input.fire || input.fireQueued || (keys.has("Space") && !climbBusy)) fire();
     input.fireQueued = false;
     if (input.reload || keys.has("KeyR")) { input.reload = false; keys.delete("KeyR"); tryReload(); }
     if (input.light || keys.has("KeyF")) {
@@ -2403,7 +2507,28 @@ export function createGame(canvas, audio, getSave, persist) {
       ctx.fillStyle = p.color;
       ctx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), p.size, p.size);
     }
-    drawPlayer(ctx, { ...player, limp: !!player.limp, x: player.x - cam.x, y: player.y - cam.y }, save(), time);
+    const grip = drawPlayer(ctx, { ...player, limp: !!player.limp, x: player.x - cam.x, y: player.y - cam.y }, save(), time);
+    if (player.mantleT > 0 && (player.mantle || 0) > 0.16 && (player.mantle || 0) < 0.9) {
+      if (player.climbProp) {
+        drawProp(ctx, { ...player.climbProp, x: player.climbProp.x - cam.x, y: player.climbProp.y - cam.y }, time);
+      } else if (player.climbLedge && player.climbBox && mapLayer) {
+        const box = player.climbBox;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(Math.round(box.x0 - cam.x) - 2, Math.round(box.y0 - cam.y), Math.round(box.x1 - box.x0) + 8, Math.round(box.h) + 4);
+        ctx.clip();
+        ctx.drawImage(mapLayer, Math.round(-cam.x), Math.round(-cam.y));
+        ctx.restore();
+      }
+      if (grip) {
+        drawClimbGrip(ctx, {
+          handX: grip.handX,
+          handY: grip.handY,
+          supportX: grip.supportX,
+          supportY: grip.supportY,
+        }, save());
+      }
+    }
     drawLaser();
     if (muzzle > 0) {
       const c = lampOrigin();
@@ -3204,7 +3329,7 @@ export function createGame(canvas, audio, getSave, persist) {
       const floor = floorYAt(player.x, player.y);
       player.y = floor;
       const prop = kind === "mantle"
-        ? { kind: "console", x: player.x + 36, y: floor }
+        ? { kind: "climbbox", x: player.x + 28, y: floor }
         : { kind: "debris", x: player.x + 28, y: floor };
       map.props = map.props.filter((p) => Math.abs(p.x - player.x) > 70);
       map.props.push(prop);
@@ -3213,6 +3338,32 @@ export function createGame(canvas, audio, getSave, persist) {
       showcaseHold = 0;
       ui.hud.classList.add("hidden");
       document.getElementById("btn-pause").classList.add("hidden");
+    },
+    stageClimb(phase) {
+      startDeck(1, false);
+      fullLight = true;
+      player.lamp = true;
+      monsters = [];
+      const floor = floorYAt(player.x, player.y);
+      player.y = floor;
+      player.face = 1;
+      player.x = Math.max(48, player.x);
+      map.props = map.props.filter((p) => Math.abs(p.x - player.x) > 80);
+      map.props.push({ kind: "climbbox", x: player.x + 28, y: floor });
+      rebuildSegs();
+      const box = mantleAhead(1);
+      if (!box) throw new Error("climb box missing");
+      beginMantle(box, 1);
+      const u = Math.max(0.04, Math.min(0.96, phase == null ? 0.5 : phase));
+      player.mantleT = u * player.mantleDur;
+      player.climbFreeze = true;
+      applyClimbPose(u);
+      closeup = 3;
+      camFocusX = player.x + 18;
+      showcaseHold = 12;
+      ui.hud.classList.add("hidden");
+      document.getElementById("btn-pause").classList.add("hidden");
+      document.getElementById("touch").classList.add("hidden");
     },
     stageReload(phase) {
       startDeck(1, false);

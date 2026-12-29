@@ -1,12 +1,13 @@
 import { TILE, T, tileAt, isStairTile } from "./maps.js";
 import {
   PAL, SUIT_PAL, VISOR_PAL, LAMP_PAL, PLAYER_H,
-  drawGun, drawGunIcon, drawPlayer, drawMonster, drawCorpse, drawProp,
+  drawGun, drawGunIcon, drawPlayer, drawClimbGrip, drawMonster, drawCorpse, drawProp,
   drawPickup, drawCasing, drawDoor as drawDoorSprite, drawLadder, drawSuitIcon,
   drawEyeGlints, gunLength, rect,
 } from "./sprites.js";
+import { drawText } from "./font.js";
 
-export { SUIT_PAL, VISOR_PAL, LAMP_PAL, PLAYER_H, drawGun, drawGunIcon, drawPlayer, drawMonster, drawCorpse, drawProp, drawPickup, drawCasing, drawSuitIcon, drawEyeGlints, gunLength };
+export { SUIT_PAL, VISOR_PAL, LAMP_PAL, PLAYER_H, drawGun, drawGunIcon, drawPlayer, drawClimbGrip, drawMonster, drawCorpse, drawProp, drawPickup, drawCasing, drawSuitIcon, drawEyeGlints, gunLength };
 
 export function drawDoor(ctx, seal, map, time) {
   drawDoorSprite(ctx, seal, map, time, TILE);
@@ -887,16 +888,10 @@ function buildTitle(w, h) {
       put(data, w, h, x, y, col);
     }
   }
-  const wx0 = left + Math.round((right - left) * 0.28);
-  const wy0 = top + Math.round((bot - top) * 0.16);
-  const ww = Math.max(28, Math.round((right - left) * 0.34));
-  const wh = Math.max(12, Math.round((bot - top) * 0.16));
-  for (let y = wy0; y < wy0 + wh; y++) {
-    for (let x = wx0; x < wx0 + ww; x++) {
-      const edge = x === wx0 || y === wy0 || x === wx0 + ww - 1 || y === wy0 + wh - 1;
-      put(data, w, h, x, y, edge ? [86, 94, 104] : [8, 10, 14]);
-    }
-  }
+  const wx0 = left + Math.round((right - left) * 0.12);
+  const wy0 = top + Math.round((bot - top) * 0.12);
+  const ww = Math.max(48, Math.round((right - left) * 0.72));
+  const wh = Math.max(36, Math.round((bot - top) * 0.52));
   const ribCount = 5;
   for (let i = 0; i < ribCount; i++) {
     const rx = left + 10 + Math.round(i * ((right - left - 24) / (ribCount - 1)));
@@ -904,6 +899,13 @@ function buildTitle(w, h) {
       put(data, w, h, rx, y, [84, 92, 102]);
       put(data, w, h, rx + 1, y, [36, 40, 46]);
       if (y % 14 === 0) put(data, w, h, rx + 1, y, [120, 128, 136]);
+    }
+  }
+  for (let y = wy0 - 3; y < wy0 + wh + 3; y++) {
+    for (let x = wx0 - 3; x < wx0 + ww + 3; x++) {
+      const rim = x < wx0 || y < wy0 || x >= wx0 + ww || y >= wy0 + wh;
+      const edge = x === wx0 || y === wy0 || x === wx0 + ww - 1 || y === wy0 + wh - 1;
+      put(data, w, h, x, y, rim ? [48, 54, 62] : edge ? [120, 128, 136] : [10, 12, 16]);
     }
   }
   const stripeTop = bot - Math.max(10, Math.round((bot - top) * 0.12));
@@ -952,14 +954,46 @@ function buildTitle(w, h) {
   return canvas;
 }
 
+function drawLogoLine(ctx, text, x, y, scale, time, flesh) {
+  const glitch = Math.sin(time * 17) > 0.92 || Math.sin(time * 5.3) > 0.97;
+  const ox = glitch ? (Math.sin(time * 40) > 0 ? 2 : -2) : 0;
+  drawText(ctx, text, x + 2, y + 2, "#1a0808", scale);
+  drawText(ctx, text, x + ox, y, flesh ? "#e8d2c4" : "#f2f4f6", scale);
+  if (glitch) drawText(ctx, text, x - ox, y, "rgba(201, 50, 46, 0.7)", scale);
+  const width = text.length * 6 * scale;
+  for (let i = 0; i < text.length; i++) {
+    const dripX = x + i * 6 * scale + scale;
+    const drip = 3 + ((i * 5 + Math.floor(time * 6)) % 9);
+    ctx.fillStyle = i % 2 ? "#7a181e" : "#4a1014";
+    ctx.fillRect(dripX, y + 7 * scale, Math.max(1, scale - 1), drip);
+    ctx.fillStyle = "#c45a52";
+    ctx.fillRect(dripX, y + 7 * scale + drip, Math.max(1, scale - 1), 2);
+    if (flesh && i % 3 === 0) {
+      ctx.fillStyle = "#6a3030";
+      ctx.fillRect(dripX + scale, y + 2, scale, scale);
+    }
+  }
+  return width;
+}
+
 export function drawTitleScene(ctx, time, w, h) {
   if (!titleCache || titleCache.width !== w || titleCache.height !== h) titleCache = buildTitle(w, h);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(titleCache, 0, 0);
+  const para = Math.round(Math.sin(time * 0.35) * 3);
+  ctx.drawImage(titleCache, para, 0);
   const meta = titleCache._meta;
   const strobe = Math.sin(time * Math.PI * 2 * 0.35) > 0;
+  const floorY = meta.floorY;
 
-  // swaying cables
+  // parallax pipes
+  for (let i = 0; i < 6; i++) {
+    const px = 20 + i * Math.round(w / 7) + Math.round(Math.sin(time * 0.2 + i) * 4);
+    ctx.fillStyle = "#1a2228";
+    ctx.fillRect(px, 16, 3, floorY - 20);
+    ctx.fillStyle = "#3a4650";
+    ctx.fillRect(px + 1, 16, 1, floorY - 20);
+  }
+
   for (let i = 0; i < 9; i++) {
     const cx = 16 + i * Math.round(w / 12);
     const len = 18 + (i % 5) * 8;
@@ -977,86 +1011,155 @@ export function drawTitleScene(ctx, time, w, h) {
   ctx.fillStyle = strobe ? "#c45a52" : "#4a2020";
   ctx.fillRect(meta.strobeX + 10, meta.top - 13, 8, 4);
   if (strobe) {
-    ctx.fillStyle = "rgba(122, 24, 30, 0.22)";
+    ctx.fillStyle = "rgba(122, 24, 30, 0.18)";
     ctx.fillRect(meta.left - 16, meta.top - 18, w - meta.left + 8, meta.bot - meta.top + 28);
-    ctx.fillStyle = "rgba(122, 24, 30, 0.14)";
-    ctx.fillRect(0, meta.floorY, w, h - meta.floorY);
   }
 
-  // silhouette flicker behind the viewport glass
-  const flicker = Math.sin(time * 2.4) > 0.55 || Math.sin(time * 7.1) > 0.92;
-  if (flicker) {
-    const sx = meta.wx0 + Math.round(meta.ww * 0.42);
-    const sy = meta.wy0 + 3;
-    ctx.fillStyle = "rgba(18, 12, 12, 0.85)";
-    ctx.fillRect(sx, sy + 4, 4, 7);
-    ctx.fillRect(sx + 1, sy, 3, 4);
-    ctx.fillRect(sx - 1, sy + 6, 2, 4);
-    ctx.fillRect(sx + 4, sy + 5, 2, 5);
+  // readable window into the infected station
+  const wx = meta.wx0;
+  const wy = meta.wy0;
+  const ww = meta.ww;
+  const wh = meta.wh;
+  ctx.fillStyle = "#12181c";
+  ctx.fillRect(wx + 2, wy + 2, ww - 4, wh - 4);
+  ctx.fillStyle = "#1c2428";
+  ctx.fillRect(wx + 2, wy + wh - 12, ww - 4, 10);
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = "#2a343c";
+    ctx.fillRect(wx + 8 + i * Math.round(ww / 4), wy + 6, 2, wh - 18);
+  }
+  const pulse = 0.55 + 0.45 * Math.sin(time * 3.1);
+  const bx = wx + Math.round(ww * 0.55);
+  const by = wy + Math.round(wh * 0.55);
+  const br = Math.round(14 + pulse * 5);
+  const lobes = [[0, 0, br], [-10, 4, 8], [11, -3, 7], [4, 9, 6], [-6, -8, 6]];
+  for (const [ox, oy, rr] of lobes) {
+    const rad = Math.round(rr + pulse * 1.5);
+    for (let y = -rad; y <= rad; y++) {
+      for (let x = -rad; x <= rad; x++) {
+        if (x * x + y * y * 1.3 > rad * rad) continue;
+        ctx.fillStyle = (x + y) % 4 === 0 ? "#7a282c" : "#4a1418";
+        ctx.fillRect(bx + ox + x, by + oy + y, 1, 1);
+      }
+    }
+  }
+  ctx.fillStyle = "#5a181c";
+  for (let i = 0; i < 7; i++) {
+    const tx = bx - 16 + i * 5;
+    const ty = by + 10 + Math.round(Math.sin(time * 2 + i) * 2);
+    ctx.fillRect(tx, ty, 2, 8 + (i % 3) * 3);
+  }
+  ctx.fillStyle = pulse > 0.65 ? "#efe2b8" : "#c45a52";
+  ctx.fillRect(bx - 4, by - 3, 3, 2);
+  ctx.fillRect(bx + 3, by - 2, 3, 2);
+  ctx.fillStyle = "#1a0808";
+  ctx.fillRect(bx - 3, by - 2, 1, 1);
+  ctx.fillRect(bx + 4, by - 1, 1, 1);
+  // monster banging the glass
+  const bang = Math.sin(time * 7) > 0.2;
+  const mx = wx + Math.round(ww * 0.18) + (bang ? 3 : 0);
+  const my = wy + Math.round(wh * 0.42);
+  ctx.fillStyle = "#070606";
+  ctx.fillRect(mx, my, 14, 18);
+  ctx.fillRect(mx + 3, my - 8, 10, 9);
+  ctx.fillRect(mx - 6, my + 6, 7, 4);
+  ctx.fillRect(mx + 12, my + 4 + (bang ? -3 : 2), 8, 4);
+  ctx.fillStyle = "#8a2020";
+  ctx.fillRect(mx + 8, my - 4, 3, 2);
+  ctx.fillStyle = "#3a1010";
+  ctx.fillRect(mx + 2, my + 16, 4, 6);
+  ctx.fillRect(mx + 9, my + 16, 4, 6);
+  ctx.fillStyle = "rgba(180, 200, 210, 0.18)";
+  ctx.fillRect(wx + 3, wy + 3, ww - 6, 2);
+  if (bang) {
+    ctx.fillStyle = "rgba(232, 220, 200, 0.35)";
+    ctx.fillRect(mx + 12, my + 2, 2, 2);
+    ctx.fillRect(mx + 15, my + 5, 1, 1);
   }
 
-  for (let i = 0; i < 36; i++) {
+  // soldier and sweeping flashlight
+  const sx = Math.round(w * 0.42);
+  const sy = floorY - 1;
+  const sweep = Math.sin(time * 0.9);
+  const sc = h < 420 ? 2 : 3;
+  ctx.fillStyle = "rgba(232, 214, 160, 0.16)";
+  for (let i = 0; i < 54; i++) {
+    const spread = 2 + i * 0.32;
+    const yy = sy - 34 * sc + Math.round(sweep * 12) + Math.round((i - 12) * sweep * 0.18);
+    ctx.fillRect(sx + 10 * sc + i, yy - Math.round(spread), 1, Math.round(spread * 2));
+  }
+  const px = (x, y, ww, hh, col) => { ctx.fillStyle = col; ctx.fillRect(sx + x * sc, sy + y * sc, ww * sc, hh * sc); };
+  px(-7, -30, 14, 18, "#1a1814");
+  px(-6, -40, 12, 11, "#2a241c");
+  px(-5, -28, 10, 14, "#c4b48a");
+  px(-5, -38, 10, 6, "#3a3428");
+  px(1, -36, 5, 3, "#d9822b");
+  px(-6, -14, 5, 14, "#3a3428");
+  px(2, -14, 5, 14, "#2a241c");
+  px(7, -26, 4, 3, "#efe2b8");
+  px(5, -22, 12, 3, "#6a5430");
+  px(-8, -22, 4, 10, "#4a4034");
+
+  // monster silhouette lurching across the bay
+  const pass = (time * 22) % (w + 90) - 40;
+  const bob = Math.round(Math.sin(time * 6) * 2);
+  ctx.fillStyle = "rgba(8, 6, 8, 0.82)";
+  ctx.fillRect(Math.round(pass), floorY - 26 + bob, 18, 12);
+  ctx.fillRect(Math.round(pass) + 14, floorY - 34 + bob, 9, 9);
+  ctx.fillRect(Math.round(pass) + 2, floorY - 14 + bob, 5, 10);
+  ctx.fillRect(Math.round(pass) + 12, floorY - 14 + bob, 5, 10);
+  ctx.fillStyle = Math.sin(time * 9) > 0 ? "#8a2020" : "#3a1010";
+  ctx.fillRect(Math.round(pass) + 18, floorY - 31 + bob, 2, 2);
+
+  // sparks, steam, blinking lights, blood drips
+  for (let i = 0; i < 7; i++) {
+    const on = Math.sin(time * (2.4 + i * 0.5) + i) > -0.1;
+    const lx = 36 + i * Math.round(w / 8);
+    ctx.fillStyle = on ? "#d8c48a" : "#3a3428";
+    ctx.fillRect(lx, 20, 6, 2);
+    if (on) {
+      ctx.fillStyle = "rgba(216, 196, 138, 0.10)";
+      ctx.fillRect(lx - 8, 22, 22, 18);
+    }
+  }
+  const sparkOn = Math.sin(time * 11) > 0.2;
+  if (sparkOn) {
+    ctx.fillStyle = "#efe2b8";
+    ctx.fillRect(Math.round(w * 0.38), 48 + Math.round(Math.sin(time * 20) * 3), 2, 2);
+    ctx.fillStyle = "#d9822b";
+    ctx.fillRect(Math.round(w * 0.38) + 3, 52, 1, 2);
+  }
+  for (let i = 0; i < 10; i++) {
+    const steamX = Math.round(w * 0.34) + (i % 4) * 3;
+    const steamY = floorY - 8 - ((Math.floor(time * 14) + i * 6) % 28);
+    ctx.fillStyle = "rgba(170, 176, 180, 0.22)";
+    ctx.fillRect(steamX, steamY, 2, 2);
+  }
+  for (let i = 0; i < 8; i++) {
+    const dripX = meta.left + 10 + i * 9;
+    const dripY = meta.top + ((Math.floor(time * 18) + i * 11) % Math.max(12, meta.bot - meta.top - 8));
+    ctx.fillStyle = "#7a181e";
+    ctx.fillRect(dripX, dripY, 2, 7);
+    ctx.fillStyle = "#c45a52";
+    ctx.fillRect(dripX, dripY + 7, 2, 2);
+  }
+
+  const logoScale = h < 420 ? 3 : 5;
+  const logoX = 26;
+  const logoY = Math.round(h * 0.10);
+  drawLogoLine(ctx, "BUNGLE", logoX, logoY, logoScale, time, true);
+  drawLogoLine(ctx, "CRUISE", logoX, logoY + 8 * logoScale + 6, logoScale, time + 0.4, true);
+
+  for (let i = 0; i < 28; i++) {
     const px = (i * 47 + Math.floor(time * 12) + (i % 5) * 7) % w;
-    const py = 24 + ((i * 23 + Math.floor(time * (7 + (i % 3)))) % Math.max(8, meta.floorY - 40));
+    const py = 24 + ((i * 23 + Math.floor(time * (7 + (i % 3)))) % Math.max(8, floorY - 40));
     ctx.fillStyle = i % 4 === 0 ? "rgba(180, 170, 150, 0.28)" : "rgba(120, 116, 108, 0.16)";
     ctx.fillRect(px, py, 1, i % 5 === 0 ? 2 : 1);
   }
-  for (let i = 0; i < 8; i++) {
-    const px = meta.left + 8 + ((i * 17 + Math.floor(time * 9)) % Math.max(20, meta.right - meta.left - 16));
-    const py = meta.floorY - 8 - ((Math.floor(time * 11) + i * 5) % 16);
-    ctx.fillStyle = "rgba(160, 156, 148, 0.16)";
-    ctx.fillRect(px, py, 2, 2);
-  }
 
-  // distant planet, slow parallax
-  const planetX = Math.round(w * 0.72 + Math.sin(time * 0.07) * 10);
-  const planetY = Math.round(h * 0.28 + Math.cos(time * 0.05) * 4);
-  for (let y = -18; y <= 18; y++) {
-    for (let x = -18; x <= 18; x++) {
-      if (x * x + y * y > 320) continue;
-      const shade = x + y > 6 ? "#1a2430" : x + y < -8 ? "#3a4a58" : "#2a3844";
-      ctx.fillStyle = shade;
-      ctx.fillRect(planetX + x, planetY + y, 1, 1);
-    }
-  }
-  ctx.fillStyle = "#6a3030";
-  ctx.fillRect(planetX - 4, planetY + 2, 3, 2);
-  ctx.fillStyle = Math.sin(time * 3.2) > 0.2 ? "#c45a42" : "#4a2420";
-  ctx.fillRect(planetX + 6, planetY - 6, 2, 2);
-
-  // monster silhouette crossing the bay
-  const pass = (time * 18) % (w + 80) - 40;
-  const bob = Math.round(Math.sin(time * 6) * 2);
-  ctx.fillStyle = "rgba(8, 6, 8, 0.78)";
-  ctx.fillRect(Math.round(pass), meta.floorY - 28 + bob, 16, 10);
-  ctx.fillRect(Math.round(pass) + 12, meta.floorY - 34 + bob, 8, 8);
-  ctx.fillRect(Math.round(pass) + 2, meta.floorY - 18 + bob, 4, 8);
-  ctx.fillRect(Math.round(pass) + 10, meta.floorY - 18 + bob, 4, 8);
-  ctx.fillStyle = Math.sin(time * 9) > 0 ? "#8a2020" : "#3a1010";
-  ctx.fillRect(Math.round(pass) + 16, meta.floorY - 31 + bob, 2, 2);
-
-  // flickering practical lights
-  for (let i = 0; i < 5; i++) {
-    const lx = 40 + i * Math.round(w / 6);
-    const on = Math.sin(time * (2.2 + i * 0.4) + i) > -0.15;
-    ctx.fillStyle = on ? "#d8c48a" : "#3a3428";
-    ctx.fillRect(lx, 22, 6, 2);
-    if (on) {
-      ctx.fillStyle = "rgba(216, 196, 138, 0.08)";
-      ctx.fillRect(lx - 6, 24, 18, 16);
-    }
-  }
-
-  ctx.fillStyle = "rgba(4, 5, 7, 0.42)";
-  ctx.fillRect(0, 0, w, 14);
-  ctx.fillRect(0, h - 10, w, 10);
-  ctx.fillRect(0, 0, 18, h);
-  for (let i = 0; i < 80; i++) {
-    const gx = (i * 53 + Math.floor(time * 3)) % w;
-    const gy = (i * 29 + 11) % h;
-    ctx.fillStyle = i % 3 === 0 ? "rgba(4, 5, 7, 0.55)" : "rgba(18, 16, 14, 0.28)";
-    ctx.fillRect(gx, gy, 1, 1);
-  }
+  ctx.fillStyle = "rgba(4, 5, 7, 0.28)";
+  ctx.fillRect(0, 0, w, 12);
+  ctx.fillRect(0, h - 8, w, 8);
 }
 
 function plate(ctx, x, y, w, h, base, hi, lo) {

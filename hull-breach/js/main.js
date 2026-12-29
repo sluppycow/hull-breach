@@ -46,6 +46,113 @@ function fillSettings() {
   check("set-left", !!s.leftHand);
   check("set-hints", s.hints !== false);
   check("set-fps", !!s.fps);
+  refreshSettingsWidgets();
+}
+
+function dressSettings() {
+  const grid = document.getElementById("settings-grid");
+  if (!grid || grid.dataset.dressed) return;
+  grid.dataset.dressed = "1";
+  grid.querySelectorAll('input[type="range"]').forEach((input) => {
+    input.classList.add("native-hidden");
+    const wrap = document.createElement("div");
+    wrap.className = "px-slider";
+    wrap.innerHTML = '<div class="px-track"><i class="px-fill"></i><b class="px-knob"></b></div><span class="px-val"></span>';
+    input.after(wrap);
+    const paint = () => {
+      const min = Number(input.min);
+      const max = Number(input.max);
+      const t = (Number(input.value) - min) / Math.max(1, max - min);
+      wrap.querySelector(".px-fill").style.width = `${Math.round(t * 100)}%`;
+      wrap.querySelector(".px-knob").style.left = `${Math.round(t * 100)}%`;
+      wrap.querySelector(".px-val").textContent = String(input.value);
+    };
+    const setFromX = (clientX) => {
+      const rect = wrap.querySelector(".px-track").getBoundingClientRect();
+      const t = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+      const min = Number(input.min);
+      const max = Number(input.max);
+      input.value = String(Math.round(min + t * (max - min)));
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      paint();
+    };
+    wrap.addEventListener("pointerdown", (e) => {
+      audio.unlock();
+      audio.ui();
+      wrap.setPointerCapture(e.pointerId);
+      setFromX(e.clientX);
+    });
+    wrap.addEventListener("pointermove", (e) => {
+      if (e.buttons) setFromX(e.clientX);
+    });
+    input.addEventListener("input", paint);
+    paint();
+    wrap._paint = paint;
+  });
+  grid.querySelectorAll("select").forEach((select) => {
+    select.classList.add("native-hidden");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "px-select";
+    const menu = document.createElement("div");
+    menu.className = "px-menu";
+    const sync = () => {
+      btn.textContent = select.options[select.selectedIndex]?.textContent || select.value;
+      menu.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.value === select.value));
+    };
+    [...select.options].forEach((opt) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.dataset.value = opt.value;
+      item.textContent = opt.textContent;
+      item.addEventListener("click", () => {
+        select.value = opt.value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        menu.classList.remove("open");
+        sync();
+        audio.ui();
+      });
+      menu.appendChild(item);
+    });
+    btn.addEventListener("click", () => {
+      audio.unlock();
+      audio.ui();
+      menu.classList.toggle("open");
+    });
+    select.after(btn);
+    btn.after(menu);
+    select.addEventListener("change", sync);
+    sync();
+    btn._sync = sync;
+  });
+  grid.querySelectorAll('input[type="checkbox"]').forEach((input) => {
+    input.classList.add("native-hidden");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "px-check";
+    btn.setAttribute("aria-pressed", input.checked ? "true" : "false");
+    const sync = () => {
+      btn.classList.toggle("on", input.checked);
+      btn.setAttribute("aria-pressed", input.checked ? "true" : "false");
+    };
+    btn.addEventListener("click", () => {
+      input.checked = !input.checked;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      sync();
+      audio.unlock();
+      audio.ui();
+    });
+    input.addEventListener("change", sync);
+    input.after(btn);
+    sync();
+    btn._sync = sync;
+  });
+}
+
+function refreshSettingsWidgets() {
+  document.querySelectorAll(".px-slider").forEach((el) => el._paint && el._paint());
+  document.querySelectorAll(".px-select").forEach((el) => el._sync && el._sync());
+  document.querySelectorAll(".px-check").forEach((el) => el._sync && el._sync());
 }
 
 function bindSettings() {
@@ -390,9 +497,16 @@ window.addEventListener("pointerdown", (e) => {
   syncTouch();
 });
 
+dressSettings();
 bindSettings();
 applySettings();
 fillSettings();
+document.querySelectorAll(".menu-btn").forEach((btn) => {
+  btn.addEventListener("pointerenter", () => {
+    audio.unlock();
+    audio.ui();
+  });
+});
 muteLabel();
 fitRotate();
 fitCanvas();
@@ -411,6 +525,7 @@ window.__HULL = {
   stageLineup: () => game.stageLineup(),
   stageCloseupSpecialist: () => game.stageCloseupSpecialist(),
   stageTraversal: (kind) => game.stageTraversal(kind),
+  stageClimb: (phase) => game.stageClimb(phase),
   stageReload: (phase) => game.stageReload(phase),
   nudge: (dir, jump) => game.nudge(dir, jump),
   releaseMove: () => game.releaseMove(),
