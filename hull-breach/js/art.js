@@ -47,11 +47,17 @@ export function bakeMapLayer(map) {
       const n = hash(tx, ty);
       const aboveWall = ty > 0 && tileAt(map, tx, ty - 1) === T.WALL;
       const belowFloor = ty < map.h - 1 && tileAt(map, tx, ty + 1) === T.FLOOR;
-      const baseKey = [map.id, tile, n, tx % 8, ty % 5, aboveWall ? 1 : 0, belowFloor ? 1 : 0, tx % 4, tx % 6, tx % 3, tx % 7].join(":");
-      const tileCanvas = cachedTile(baseKey, (gg) => paintTile(gg, map, tx, ty, 0, 0, 0, true));
-      g.drawImage(tileCanvas, tx * TILE, ty * TILE);
+      const varied = !map.outdoor && (tile === T.WALL || tile === T.AIR || tile === T.VENT || tile === T.LADDER || tile === T.EXIT || tile === T.DOOR || tile === T.LOCKED);
+      if (varied) {
+        paintTile(g, map, tx, ty, tx * TILE, ty * TILE, 0, true);
+      } else {
+        const baseKey = [map.id, tile, n, tx, ty, aboveWall ? 1 : 0, belowFloor ? 1 : 0].join(":");
+        const tileCanvas = cachedTile(baseKey, (gg) => paintTile(gg, map, tx, ty, 0, 0, 0, true));
+        g.drawImage(tileCanvas, tx * TILE, ty * TILE);
+      }
     }
   }
+  if (!map.outdoor) dressStationWalls(g, map);
   return canvas;
 }
 
@@ -77,7 +83,7 @@ export function drawColumn(ctx, map, tx, ty, camX, camY, time) {
   const n = hash(tx, ty);
   const aboveWall = ty > 0 && tileAt(map, tx, ty - 1) === T.WALL;
   const belowFloor = ty < map.h - 1 && tileAt(map, tx, ty + 1) === T.FLOOR;
-  const baseKey = [map.id, tile, n, tx % 8, ty % 5, aboveWall ? 1 : 0, belowFloor ? 1 : 0, tx % 4, tx % 6, tx % 3, tx % 7].join(":");
+  const baseKey = [map.id, tile, n, tx, ty, aboveWall ? 1 : 0, belowFloor ? 1 : 0].join(":");
   const canvas = cachedTile(baseKey, (g) => paintTile(g, map, tx, ty, 0, 0, 0, true));
   ctx.drawImage(canvas, x, y);
   if (tile === T.AIR || tile === T.EXIT || tile === T.DOOR || tile === T.LOCKED) {
@@ -250,90 +256,196 @@ function rivet(ctx, x, y, lit) {
   rect(ctx, x, y, 1, 1, lit ? "#6a7680" : "#2a333c");
 }
 
-function paintWallPlate(ctx, tx, ty, x, y, n, deep) {
-  const base = deep ? "#0c1014" : "#12181e";
-  const mid = deep ? "#141a20" : "#1a2228";
-  const seam = "#07090c";
-  rect(ctx, x, y, TILE, TILE, base);
-  rect(ctx, x + 1, y + 1, TILE - 2, TILE - 2, mid);
-  if ((n & 3) !== 1) rect(ctx, x, y, TILE, 1, seam);
-  if ((n & 5) !== 2) rect(ctx, x, y, 1, TILE, seam);
-  if (n % 4 === 0) rect(ctx, x + 2, y + 14, TILE - 4, 1, "#0c1014");
-  rect(ctx, x + 1, y + 1, TILE - 2, 1, deep ? "#1c242c" : "#2c3640");
-  rect(ctx, x + 1, y + 1, 1, TILE - 2, "#243038");
-  rect(ctx, x + 1, y + TILE - 2, TILE - 2, 1, "#080b0e");
-  rect(ctx, x + TILE - 2, y + 2, 1, TILE - 3, "#0a0d11");
-  for (let py = 3; py < TILE - 3; py++) {
-    for (let px = 3; px < TILE - 3; px++) {
+function sectHash(mapId, sx, sy) {
+  let n = (sx * 374761393 + sy * 668265263 + mapId * 1442695041) | 0;
+  n = (n ^ (n >>> 13)) * 1274126177;
+  return (n ^ (n >>> 16)) >>> 0;
+}
+
+function wallSectionAt(mapId, tx, ty) {
+  const band = Math.floor(ty / 3);
+  let x = 0;
+  let sx = 0;
+  while (sx < 160) {
+    const w = 4 + (sectHash(mapId, sx + band * 19, band + 5) % 6);
+    if (tx < x + w) {
+      return {
+        sx,
+        lx: tx - x,
+        w,
+        band,
+        h: sectHash(mapId, sx, band * 7 + 11),
+        h2: sectHash(mapId, sx + 5, band + 23),
+      };
+    }
+    x += w;
+    sx += 1;
+  }
+  return { sx: 0, lx: 0, w: 6, band, h: 1, h2: 2 };
+}
+
+function paintWallPlate(ctx, tx, ty, x, y, n, deep, mapId = 1) {
+  // Quiet hull skin. Detail is dressed later in world space so tiles do not stamp a grid.
+  const wash = sectHash(mapId, Math.floor(tx / 5), Math.floor(ty / 4));
+  const bases = deep
+    ? ["#090c10", "#0b0e12", "#080b0e", "#0c1014"]
+    : ["#10151b", "#12171d", "#0e1318", "#14191f"];
+  rect(ctx, x, y, TILE, TILE, bases[wash % bases.length]);
+  for (let py = 1; py < TILE; py += 3) {
+    for (let px = (py + (wash & 3)) % 4; px < TILE; px += 5) {
       const g = pxHash(tx, ty, px, py);
-      if ((g & 15) === 0) rect(ctx, x + px, y + py, 1, 1, "#0a0e12");
-      else if ((g & 15) === 7) rect(ctx, x + px, y + py, 1, 1, deep ? "#182028" : "#222a32");
-      else if (g > 248) rect(ctx, x + px, y + py, 1, 1, "#2a333c");
+      if ((g & 15) === 0) rect(ctx, x + px, y + py, 1, 1, deep ? "#141a20" : "#1c242c");
+      else if (g > 250) rect(ctx, x + px, y + py, 1, 1, "#241c16");
     }
   }
-  rivet(ctx, x + 3, y + 3, (n & 1) === 0);
-  rivet(ctx, x + TILE - 5, y + 3, false);
-  rivet(ctx, x + 3, y + TILE - 5, false);
-  rivet(ctx, x + TILE - 5, y + TILE - 5, (n & 2) === 0);
-  if ((n & 3) === 0) {
-    rect(ctx, x + 8, y + 6, 1, 10, "#2a333c");
-    rect(ctx, x + 9, y + 7, 6, 1, "#1c242c");
+  if ((n & 31) === 4) rect(ctx, x + 6, y + 18, 10, 6, deep ? "#0c1014" : "#161c22");
+}
+
+function dressStationWalls(ctx, map) {
+  ctx.save();
+  ctx.beginPath();
+  for (let ty = 0; ty < map.h; ty++) {
+    for (let tx = 0; tx < map.w; tx++) {
+      const tile = tileAt(map, tx, ty);
+      if (tile === T.WALL || tile === T.AIR) ctx.rect(tx * TILE, ty * TILE, TILE, TILE);
+    }
   }
-  if (n % 5 === 0) {
-    rect(ctx, x + 10, y + 8, 1, 14, "#3a241c");
-    rect(ctx, x + 11, y + 12, 1, 9, "#5a3428");
-    rect(ctx, x + 12, y + 18, 1, 6, "#2a1814");
+  ctx.clip();
+
+  const id = map.id || 1;
+  // Bulkhead ribs at irregular spacing, never every tile.
+  let rx = 10 + (sectHash(id, 1, 2) % 28);
+  while (rx < map.pxW - 8) {
+    const h = sectHash(id, rx, 9);
+    if ((h & 3) !== 1) {
+      const ribW = 3 + (h % 3);
+      rect(ctx, rx, 0, ribW, map.pxH, "#151c22");
+      rect(ctx, rx + 1, 0, 1, map.pxH, "#4a5c6a");
+      rect(ctx, rx + ribW - 1, 0, 1, map.pxH, "#07090c");
+      for (let y = 8 + (h % 11); y < map.pxH; y += 18 + (h % 9)) rivet(ctx, rx + 1, y, true);
+    }
+    rx += 46 + (h % 58);
   }
-  if (n % 6 === 1) {
-    rect(ctx, x + 14, y + 16, 8, 3, "#1a100c");
-    rect(ctx, x + 15, y + 17, 5, 1, "#4a3024");
+
+  // Long pipe and cable runs that start and stop on their own seeds.
+  let px = -(sectHash(id, 4, 1) % 40);
+  while (px < map.pxW) {
+    const h = sectHash(id, px + 17, 21);
+    const y = 10 + (h % Math.max(24, map.pxH - 36));
+    const len = 70 + (h % 160);
+    if ((h & 1) === 0) {
+      const rust = (h & 2) === 0;
+      rect(ctx, px, y, len, 5, rust ? "#2a1c14" : "#1a242c");
+      rect(ctx, px, y + 1, len, 2, rust ? "#8a5438" : "#6a7c8a");
+      rect(ctx, px, y + 3, len, 1, rust ? "#c48458" : "#9aadb8");
+      rect(ctx, px, y + 4, len, 1, "#0a0c0e");
+      for (let c = 8; c < len - 6; c += 22 + (h % 10)) {
+        rect(ctx, px + c, y - 2, 6, 9, "#343e48");
+        rect(ctx, px + c + 1, y - 1, 4, 2, "#8a96a2");
+      }
+    } else {
+      rect(ctx, px, y, len, 2, "#3a2c1c");
+      rect(ctx, px, y + 1, len, 1, "#8a6840");
+      for (let c = 6; c < len; c += 14 + (h % 8)) {
+        const drop = 8 + ((h + c) % 18);
+        rect(ctx, px + c, y + 2, 1, drop, "#4a3a28");
+        rect(ctx, px + c + 1, y + 2, 1, drop, "#241c14");
+      }
+    }
+    px += len + 18 + (h % 36);
   }
-  if (n % 7 === 2) {
-    rect(ctx, x + 6, y + 18, 7, 4, "#0a0807");
-    rect(ctx, x + 7, y + 19, 4, 1, "#241814");
-    rect(ctx, x + 8, y + 20, 2, 1, "#3a241c");
+
+  // Mixed plates, vents, signs, lights, damage, and stains.
+  let y = 4 + (sectHash(id, 2, 8) % 10);
+  while (y < map.pxH - 12) {
+    let x = -(sectHash(id, y, 6) % 36);
+    const band = 26 + (sectHash(id, y, 3) % 22);
+    while (x < map.pxW) {
+      const h = sectHash(id, x + 11, y + 19);
+      const kind = h % 12;
+      if (kind <= 3) {
+        const w = 26 + (h % 54);
+        const ph = 14 + ((h >> 3) % 28);
+        const tone = (h & 4) ? "#24323c" : "#1c2832";
+        const lit = (h & 4) ? "#5a7080" : "#3e5160";
+        rect(ctx, x + 1, y + 1, w, ph, "#0a0e12");
+        rect(ctx, x, y, w, ph, tone);
+        rect(ctx, x, y, w, 1, lit);
+        rect(ctx, x, y, 1, ph, lit);
+        rect(ctx, x + w - 1, y, 1, ph, "#0a0d10");
+        rect(ctx, x, y + ph - 1, w, 1, "#07090c");
+        rivet(ctx, x + 2, y + 2, true);
+        rivet(ctx, x + w - 4, y + ph - 4, false);
+        if ((h & 8) && w > 34) {
+          rect(ctx, x + 8, y + 6, Math.min(16, w - 14), 6, "#10161c");
+          rect(ctx, x + 9, y + 7, Math.min(14, w - 16), 1, "#2a3844");
+        }
+        x += w + 7 + (h % 18);
+      } else if (kind === 4) {
+        const w = 22 + (h % 20);
+        const ph = 16 + (h % 10);
+        rect(ctx, x, y, w, ph, "#07090c");
+        rect(ctx, x + 1, y + 1, w - 2, 1, "#4a5c6a");
+        for (let i = 4; i < ph - 3; i += 2 + (h & 1)) rect(ctx, x + 3, y + i, w - 6, 1, i % 3 ? "#1a242c" : "#2c3a46");
+        if ((h & 2) === 0) rect(ctx, x + 4, y + 6, 5, 4, "#3a241c");
+        x += w + 10 + (h % 16);
+      } else if (kind === 5) {
+        const w = 28 + (h % 18);
+        rect(ctx, x, y, w, 12, "#1a1610");
+        rect(ctx, x + 1, y + 1, w - 2, 10, (h & 1) ? "#4a3820" : "#243838");
+        rect(ctx, x + 3, y + 4, Math.min(16, w - 10), 1, "#e6d7a8");
+        rect(ctx, x + 3, y + 7, Math.min(10, w - 12), 1, "#b8a878");
+        rect(ctx, x + w - 6, y + 3, 3, 6, (h & 2) ? "#a04040" : "#d0b070");
+        x += w + 14 + (h % 20);
+      } else if (kind === 6) {
+        rect(ctx, x, y, 16, 5, "#2a333c");
+        rect(ctx, x + 2, y + 1, 12, 2, (h & 1) ? "#efe2b8" : "#d8c48a");
+        rect(ctx, x + 3, y + 5, 2, 7, "#3a3028");
+        rect(ctx, x + 11, y + 5, 2, 5, "#2a221c");
+        x += 24 + (h % 28);
+      } else if (kind === 7) {
+        const w = 18 + (h % 22);
+        rect(ctx, x, y, w, 16, "#080a0c");
+        rect(ctx, x + 2, y + 2, 8 + (h % 6), 7, "#050608");
+        rect(ctx, x + 1, y + 1, 7, 1, "#4a5c6a");
+        rect(ctx, x + 3, y + 11, w - 6, 2, "#5a3428");
+        rect(ctx, x + 10, y + 4, 1, 10, "#3a2018");
+        x += w + 12 + (h % 14);
+      } else if (kind === 8) {
+        const vx = x + 4;
+        const vh = 20 + (h % 36);
+        rect(ctx, vx, y, 4, vh, "#24303a");
+        rect(ctx, vx + 1, y, 1, vh, "#7a8c9a");
+        rect(ctx, vx + 6, y, 2, vh, "#3a281c");
+        rect(ctx, vx + 6, y + 8, 8, 3, "#3a4652");
+        x += 22 + (h % 16);
+      } else if (kind === 9) {
+        rect(ctx, x, y + 4, 14 + (h % 10), 5, "#241810");
+        rect(ctx, x + 2, y + 5, 8, 1, "#4a3424");
+        rect(ctx, x + 4, y + 10, 10, 8, "#2a1418");
+        rect(ctx, x + 6, y + 12, 4, 4, "#3a181c");
+        x += 28 + (h % 18);
+      } else {
+        // empty stretch so the wall is not packed edge to edge
+        x += 18 + (h % 30);
+      }
+    }
+    y += band;
   }
-  if (n % 8 === 3) {
-    rect(ctx, x + 16, y + 7, 10, 8, "#080b0e");
-    rect(ctx, x + 17, y + 8, 8, 1, "#2a333c");
-    for (let i = 0; i < 3; i++) rect(ctx, x + 18, y + 10 + i * 2, 6, 1, "#050608");
+
+  // A few vertical service drops, placed off the rib rhythm.
+  let dx = 20 + (sectHash(id, 7, 7) % 40);
+  while (dx < map.pxW) {
+    const h = sectHash(id, dx, 33);
+    const top = 6 + (h % 40);
+    const len = 36 + (h % 70);
+    if ((h & 3) === 0) {
+      rect(ctx, dx, top, 3, len, "#2a343e");
+      rect(ctx, dx + 1, top, 1, len, "#6a7c8a");
+    }
+    dx += 64 + (h % 50);
   }
-  if (n % 9 === 4) {
-    rect(ctx, x + 5, y + 10, 2, 12, "#1c242c");
-    rect(ctx, x + 6, y + 10, 1, 12, "#3a444e");
-    rect(ctx, x + 5, y + 15, 4, 2, "#4a3024");
-    rect(ctx, x + 8, y + 12, 8, 1, "#2a1c16");
-    rect(ctx, x + 14, y + 11, 1, 4, "#3a241c");
-  }
-  if (n % 11 === 5) {
-    rect(ctx, x + 7, y + 20, 12, 2, "#3a2a14");
-    rect(ctx, x + 8, y + 20, 2, 2, "#1a140c");
-    rect(ctx, x + 12, y + 20, 2, 2, "#1a140c");
-    rect(ctx, x + 16, y + 20, 2, 2, "#1a140c");
-  }
-  if (n % 13 === 6) {
-    rect(ctx, x + 18, y + 12, 1, 8, "#4a1014");
-    rect(ctx, x + 19, y + 16, 1, 6, "#2a0c10");
-    rect(ctx, x + 17, y + 20, 3, 1, "#1a080a");
-  }
-  if (n % 5 === 3) {
-    rect(ctx, x + 4, y + 4, TILE - 8, 1, "#2a333c");
-    rect(ctx, x + 6, y + 5, 1, 8, "#1c242c");
-    rect(ctx, x + 7, y + 12, 10, 1, "#3a241c");
-  }
-  if (n % 7 === 4) {
-    rect(ctx, x + 3, y + 8, 6, 10, "#0a0c0e");
-    rect(ctx, x + 4, y + 9, 4, 1, "#3a444e");
-    rect(ctx, x + 4, y + 12, 4, 1, "#243038");
-  }
-  if (n % 4 === 2) {
-    rect(ctx, x + 20, y + 22, 1, 1, "#3a444e");
-    rect(ctx, x + 22, y + 8, 3, 1, "#2a333c");
-  }
-  if (tx % 6 === 0) {
-    rect(ctx, x, y + 2, 3, TILE - 4, "#1c242c");
-    rect(ctx, x + 1, y + 2, 1, TILE - 4, "#3a444e");
-  }
+  ctx.restore();
 }
 
 function paintPlanetTile(ctx, map, tx, ty, x, y, tile, n) {
@@ -432,12 +544,12 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
   }
 
   if (tile === T.WALL) {
-    paintWallPlate(ctx, tx, ty, x, y, n, false);
+    paintWallPlate(ctx, tx, ty, x, y, n, false, map.id);
     if (ty === 0) {
       rect(ctx, x, y + 8, TILE, 5, "#10161c");
       rect(ctx, x, y + 9, TILE, 1, "#2c3640");
       rect(ctx, x, y + 12, TILE, 2, "#3a241c");
-      if (tx % 3 === 0) {
+      if ((sectHash(map.id, tx, 2) % 4) === 0) {
         rect(ctx, x + 6, y + 14, 3, 12, "#1c242c");
         rect(ctx, x + 7, y + 14, 1, 12, "#3a444e");
       }
@@ -453,7 +565,7 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
     for (let i = 0; i < TILE; i += 3) {
       if (((i + n) & 3) === 0) rect(ctx, x + i, y + 8, 1, 2, "#1a100c");
     }
-    if (tx % 4 === 0) {
+    if ((sectHash(map.id, tx, ty + 6) % 5) === 0) {
       rect(ctx, x + 12, y + 3, 6, 12, "#3a444e");
       rect(ctx, x + 13, y + 4, 4, 2, "#6a7680");
       rect(ctx, x + 14, y + 8, 2, 4, "#1c242c");
@@ -596,19 +708,26 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
     return;
   }
   if (tile === T.VENT) {
-    paintWallPlate(ctx, tx, ty, x, y, n, true);
-    rect(ctx, x + 3, y + 4, TILE - 6, TILE - 8, "#080b0e");
-    rect(ctx, x + 4, y + 5, TILE - 8, 1, "#2a333c");
-    for (let i = 8; i < TILE - 6; i += 3) {
-      rect(ctx, x + 5, y + i, TILE - 10, 1, "#141a20");
-      rect(ctx, x + 5, y + i + 1, TILE - 10, 1, "#050608");
+    paintWallPlate(ctx, tx, ty, x, y, n, true, map.id);
+    const vent = sectHash(map.id, tx, ty + 9);
+    const inset = 2 + (vent % 3);
+    const top = 3 + (vent % 4);
+    rect(ctx, x + inset, y + top, TILE - inset * 2, TILE - top - 4, "#080b0e");
+    rect(ctx, x + inset + 1, y + top + 1, TILE - inset * 2 - 2, 1, "#3a4854");
+    const step = 2 + (vent % 2);
+    for (let i = top + 4; i < TILE - 6; i += step) {
+      rect(ctx, x + inset + 2, y + i, TILE - inset * 2 - 4, 1, (i + vent) % 3 ? "#1a242c" : "#2a3844");
     }
-    rivet(ctx, x + 4, y + 4, true);
-    rivet(ctx, x + TILE - 6, y + 4, false);
+    if ((vent & 3) === 0) {
+      rect(ctx, x + inset + 3, y + top + 6, 6, 5, "#050608");
+      rect(ctx, x + inset + 4, y + top + 7, 3, 1, "#4a3428");
+    }
+    rivet(ctx, x + inset + 1, y + top + 1, true);
+    rivet(ctx, x + TILE - inset - 3, y + TILE - 7, false);
     return;
   }
   if (tile === T.LADDER) {
-    paintWallPlate(ctx, tx, ty, x, y, n, true);
+    paintWallPlate(ctx, tx, ty, x, y, n, true, map.id);
     drawLadder(ctx, x, y, TILE);
     return;
   }
@@ -632,30 +751,16 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
       return;
     }
     if (baseOnly) {
-      paintWallPlate(ctx, tx, ty, x, y, n, true);
-      if (n % 8 === 0) {
-        rect(ctx, x + 6, y + 8, 18, 12, "#07090c");
-        rect(ctx, x + 7, y + 9, 16, 1, "#243038");
-        rect(ctx, x + 8, y + 12, 6, 5, "#10161c");
-        rect(ctx, x + 16, y + 13, 5, 1, "#1c242c");
-      }
-      if (tx % 5 === 1) {
-        rect(ctx, x + 2, y + 3, 3, TILE - 6, "#10161c");
-        rect(ctx, x + 3, y + 3, 1, TILE - 6, "#2c3640");
-        if (n % 2 === 0) rect(ctx, x + 2, y + 16, 3, 2, "#3a241c");
-      }
-      if (n % 9 === 2) {
-        rect(ctx, x + 8, y + 6, 14, 3, "#1a100c");
-        rect(ctx, x + 9, y + 7, 12, 1, "#3a241c");
-      }
+      paintWallPlate(ctx, tx, ty, x, y, n, true, map.id);
       if (ty > 0 && tileAt(map, tx, ty - 1) === T.WALL) {
         rect(ctx, x, y, TILE, 8, "#0a0c0e");
         rect(ctx, x, y + 2, TILE, 3, "#1c1410");
         rect(ctx, x, y + 3, TILE, 1, "#3a241c");
-        rect(ctx, x + ((tx * 3) % 20), y + 2, 4, 4, "#2a333c");
-        if (tx % 3 === 0) {
-          rect(ctx, x + 10, y + 6, 12, 4, "#10161c");
-          rect(ctx, x + 11, y + 7, 10, 1, "#050608");
+        const ceilN = sectHash(map.id, tx, ty + 3);
+        if ((ceilN & 3) === 0) rect(ctx, x + 4 + (ceilN % 16), y + 2, 4, 4, "#2a333c");
+        if ((ceilN % 5) === 1) {
+          rect(ctx, x + 8, y + 6, 14, 4, "#10161c");
+          rect(ctx, x + 9, y + 7, 12, 1, "#050608");
         }
       }
       if (ty < map.h - 1 && tileAt(map, tx, ty + 1) === T.FLOOR) {
@@ -674,26 +779,27 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
       }
     }
     if (!baseOnly) {
-      if (ty > 0 && tileAt(map, tx, ty - 1) === T.WALL && tx % 4 === 0) {
+      const live = sectHash(map.id, tx, ty + 4);
+      if (ty > 0 && tileAt(map, tx, ty - 1) === T.WALL && (live % 9) === 2) {
         const sway = Math.round(Math.sin(time * 1.3 + tx) * 1);
-        rect(ctx, x + 14 + sway, y + 8, 2, 16, "#2a221c");
-        rect(ctx, x + 15 + sway, y + 8, 1, 16, "#1a1410");
-        rect(ctx, x + 14 + sway, y + 22, 2, 3, PAL.rustMid);
+        rect(ctx, x + 10 + (live % 8) + sway, y + 8, 2, 16, "#2a221c");
+        rect(ctx, x + 11 + (live % 8) + sway, y + 8, 1, 16, "#1a1410");
+        rect(ctx, x + 10 + (live % 8) + sway, y + 22, 2, 3, PAL.rustMid);
       }
-      if (ty > 0 && tileAt(map, tx, ty - 1) === T.WALL && tx % 7 === 2) {
+      if (ty > 0 && tileAt(map, tx, ty - 1) === T.WALL && (live % 11) === 5) {
         const drip = 6 + ((Math.floor(time * 8) + tx) % 10);
-        rect(ctx, x + 20, y + 8, 1, drip, "#3a4a52");
-        rect(ctx, x + 20, y + 8 + drip, 1, 1, "#5a6a72");
+        rect(ctx, x + 8 + (live % 14), y + 8, 1, drip, "#3a4a52");
+        rect(ctx, x + 8 + (live % 14), y + 8 + drip, 1, 1, "#5a6a72");
       }
-      if (ty < map.h - 1 && tileAt(map, tx, ty + 1) === T.FLOOR && tx % 6 === 0) {
+      if (ty < map.h - 1 && tileAt(map, tx, ty + 1) === T.FLOOR && (live % 8) === 1) {
         const pulse = Math.sin(time * Math.PI * 2 * 0.35 + tx * 0.2) > 0.2;
-        rect(ctx, x + 4, y + TILE - 3, 8, 2, pulse ? PAL.amberGlow : PAL.amber);
+        rect(ctx, x + 4 + (live % 10), y + TILE - 3, 8, 2, pulse ? PAL.amberGlow : PAL.amber);
       }
       if (n % 9 === 1) {
         const led = Math.sin(time * 5 + tx) > 0.2;
         rect(ctx, x + 24, y + 10, 2, 2, led ? "#3a8a92" : "#163038");
       }
-      if (tx % 5 === 2 && ty > 0 && tileAt(map, tx, ty - 1) === T.WALL) {
+      if ((live % 13) === 4 && ty > 0 && tileAt(map, tx, ty - 1) === T.WALL) {
         const puff = 3 + ((Math.floor(time * 9) + tx) % 7);
         rect(ctx, x + 10, y + 6 - puff, 1, puff, "#6a7078");
         rect(ctx, x + 11, y + 5 - puff, 1, 2, "#4a5058");
@@ -1482,5 +1588,54 @@ export function drawCrashScene(ctx, t, time, viewW, viewH) {
     const fade = Math.min(1, (t - 7.4) / 0.9);
     ctx.fillStyle = `rgba(2, 2, 4, ${fade})`;
     ctx.fillRect(0, 0, viewW, viewH);
+  }
+}
+
+export function drawGrowths(ctx, map, camX, camY, viewW, viewH, time) {
+  if (!map || map.outdoor || !map.growths) return;
+  for (const g of map.growths) {
+    const x = Math.round(g.x - camX);
+    const y = Math.round(g.y - camY);
+    if (x < -40 || y < -40 || x > viewW + 40 || y > viewH + 40) continue;
+    const pulse = Math.sin(time * 2.1 + g.seed) * 0.5 + 0.5;
+    const swell = pulse > 0.62 ? 3 : pulse > 0.4 ? 1 : 0;
+    const dir = g.flip ? -1 : 1;
+    const flesh = pulse > 0.55 ? "#a04c50" : "#7a383c";
+    const deep = "#2a1014";
+    const wet = pulse > 0.7 ? "#f0b0a0" : "#c06860";
+    // Chunky embedded mass with a lit crown, shaded belly, and side lobes.
+    rect(ctx, x - 22, y - 6, 46 + swell, 30 + swell, deep);
+    rect(ctx, x - 18, y - 12 - swell, 36, 20, flesh);
+    rect(ctx, x - 10, y - 18 - swell, 22, 12, "#b05858");
+    rect(ctx, x - 4, y - 16 - swell, 10, 5, wet);
+    rect(ctx, x + 14, y - 2, 14, 16, "#4a2024");
+    rect(ctx, x - 24, y + 6, 12, 14, "#3a181c");
+    rect(ctx, x + 2, y + 12, 18, 8, "#241014");
+    rect(ctx, x - 8, y + 4, 14, 7, "#5a282c");
+    rect(ctx, x + 16, y + 2, 7, 7, flesh);
+    rect(ctx, x - 18, y + 10, 6, 6, "#6a3034");
+    rect(ctx, x + 1, y - 9, 5, 2, "#f6c8b8");
+    rect(ctx, x - 9, y + 1, 2, 2, "#1a080a");
+    rect(ctx, x + 9, y + 5, 2, 2, "#1a080a");
+    rect(ctx, x + 3, y + 8, 1, 1, "#1a080a");
+    const drop = g.ceil ? 26 + (g.seed % 14) : 16;
+    rect(ctx, x + dir * 3, y + 16, 5, drop, "#4a2024");
+    rect(ctx, x + dir * 4, y + 16, 2, drop, flesh);
+    rect(ctx, x + dir * 3, y + 16 + drop, 5, 3, wet);
+    rect(ctx, x - dir * 14, y + 12, 3, 12 + (g.seed % 8), "#3a181c");
+    rect(ctx, x + dir * 16, y - 4, 16, 5, "#5a282c");
+    rect(ctx, x + dir * 28, y - 2, 8, 4, flesh);
+    rect(ctx, x + dir * 34, y, 4, 3, wet);
+    rect(ctx, x - dir * 7, y + 18, 2, 10 + (g.seed % 6), "#4a2024");
+    if (g.corner) {
+      rect(ctx, x - dir * 24, y + 1, 10, 18, deep);
+      rect(ctx, x - dir * 20, y + 4, 5, 13, flesh);
+      rect(ctx, x - dir * 19, y + 7, 2, 6, wet);
+    }
+    if (g.ceil) {
+      rect(ctx, x - 8, y - 22, 16, 10, "#3a181c");
+      rect(ctx, x - 3, y - 20, 5, 4, wet);
+      rect(ctx, x + dir * 10, y - 14, 3, 10, "#4a2024");
+    }
   }
 }

@@ -7,7 +7,7 @@ import {
 } from "./kit.js";
 import {
   drawColumn, drawDoor, drawProp, drawCorpse, drawPickup, drawPlayer, drawMonster,
-  bakeMapLayer, drawLiveTiles, drawStationBackdrop, drawBlood, drawCrashScene,
+  bakeMapLayer, drawLiveTiles, drawStationBackdrop, drawGrowths, drawBlood, drawCrashScene,
   drawCasing, drawGunIcon, drawEyeGlints, drawTitleScene, drawClimbGrip, LAMP_PAL, PLAYER_H, gunLength,
 } from "./art.js";
 
@@ -129,7 +129,7 @@ function monsterHp(type) {
 }
 
   const PROP_SPEC = {
-    debris: { hw: 10, h: 9, mode: "step" },
+    debris: { hw: 11, h: 13, mode: "step" },
     gurney: { hw: 16, h: 15, mode: "step" },
     panel: { hw: 8, h: 16, mode: "step" },
     console: { hw: 10, h: 17, mode: "mantle" },
@@ -180,7 +180,7 @@ export function createGame(canvas, audio, getSave, persist) {
   const input = {
     mx: 0, my: 0, aimX: 0, aimY: 0,
     fire: false, fireQueued: false, reload: false, interact: false, light: false, med: false, swap: false, sprint: false, crouch: false,
-    jump: false, panel: false, touch: false, mouseWorld: null, stairUp: false, stairDown: false, aimHeld: false,
+    jump: false, panel: false, touch: false, mouseWorld: null, mouseScreen: null, stairUp: false, stairDown: false, aimHeld: false,
   };
 
   let mode = "menu";
@@ -400,7 +400,8 @@ export function createGame(canvas, audio, getSave, persist) {
       aim: 0,
       hp,
       maxHp: hp,
-      stam: 100,
+      stam: 160,
+      stamMax: 160,
       walk: 0,
       moving: false,
       backpedal: false,
@@ -423,6 +424,10 @@ export function createGame(canvas, audio, getSave, persist) {
       fallFrom: map.spawn.y,
       jumpLock: 0,
       limp: false,
+      aimBend: 0,
+      footLiftL: 0,
+      footLiftR: 0,
+      strideScale: 1,
     };
     player.inv.medkit = Math.min(1, medCap());
     for (const gid of s.owned) player.guns[gid] = gunState(gid);
@@ -1029,7 +1034,7 @@ export function createGame(canvas, audio, getSave, persist) {
   }
 
   function drawLaser() {
-    if (mode !== "play" || showcaseHold > 0 || !player) return;
+    if (mode !== "play" || showcaseHold > 0 || !player || !input.touch) return;
     const hit = laserHit();
     const steps = Math.max(1, Math.floor(hit.dist));
     const laser = settings().laser || "green";
@@ -1260,18 +1265,18 @@ export function createGame(canvas, audio, getSave, persist) {
     const lipX = dir > 0 ? box.x0 + 2 : box.x1 - 2;
     const topX = (box.x0 + box.x1) * 0.5;
     const farX = player.mantleToX;
-    const hangY = floor - Math.min(18, Math.max(12, box.h - 10));
+    const hangY = floor - Math.min(24, Math.max(16, box.h - 6));
     let x = player.x;
     let y = player.y;
     if (u < 0.18) {
       const t = climbEase(u / 0.18);
       x = player.mantleFromX + (nearX - player.mantleFromX) * t;
       y = floor;
-    } else if (u < 0.4) {
+    } else if (u < 0.36) {
       x = nearX;
       y = floor;
     } else if (u < 0.64) {
-      const t = climbEase((u - 0.4) / 0.24);
+      const t = climbEase((u - 0.36) / 0.28);
       x = nearX + (lipX - nearX) * t * 0.45;
       y = floor + (hangY - floor) * t;
     } else if (u < 0.84) {
@@ -1366,37 +1371,126 @@ export function createGame(canvas, audio, getSave, persist) {
     }
   }
 
-  function deckBridgeY(x, feetY) {
+  function deckStandY(x, feetY) {
     const tx = Math.floor(x / TILE);
-    let stairHere = false;
-    for (let ty = 0; ty < map.h; ty++) {
-      const tile = tileAt(map, tx, ty);
-      if (tile === T.STAIR_R || tile === T.STAIR_L) stairHere = true;
-    }
-    if (!stairHere) return null;
-    for (const dx of [-1, 1, -2, 2]) {
+    let best = null;
+    let bestD = 20;
+    for (let dx = -3; dx <= 3; dx++) {
       for (let ty = 0; ty < map.h; ty++) {
         if (tileAt(map, tx + dx, ty) !== T.FLOOR) continue;
         const fy = ty * TILE;
-        if (Math.abs(fy - feetY) <= 8) return fy;
+        const d = Math.abs(fy - feetY);
+        if (d <= bestD) { best = fy; bestD = d; }
       }
     }
-    return null;
+    return best;
+  }
+
+  function stairIntent() {
+    const up = keys.has("KeyW") || keys.has("ArrowUp") || input.stairUp;
+    const down = keys.has("KeyS") || keys.has("ArrowDown") || input.stairDown;
+    if (up !== down) return up ? -1 : 1;
+    if (up || down) return 0;
+    if (!input.touch) return 0;
+    if (Math.abs(input.my) > 0.6 && Math.abs(input.my) > Math.abs(input.mx) + 0.05) return input.my < 0 ? -1 : 1;
+    return 0;
+  }
+
+  function stairFooting(x, feetY) {
+    const tx = Math.floor(x / TILE);
+    for (let ty = 0; ty < map.h; ty++) {
+      const tile = tileAt(map, tx, ty);
+      if (tile !== T.STAIR_R && tile !== T.STAIR_L) continue;
+      const sy = stairSurfaceY(tile, tx, ty, x);
+      if (Math.abs(sy - feetY) <= 6) return true;
+    }
+    return false;
+  }
+
+  function midStairHold() {
+    if (!player || map.outdoor || player.usingStairs || !player.onGround) return false;
+    if (deckStandY(player.x, player.y) != null) return false;
+    return stairFooting(player.x, player.y);
+  }
+
+  function smallTop(x, floor) {
+    let top = floor;
+    for (const box of stepBoxes()) {
+      const h = floor - box.y0;
+      if (h < 3 || h > 16) continue;
+      if (x + 4 > box.x0 && x - 4 < box.x1 && box.y0 < top) top = box.y0;
+    }
+    return top;
   }
 
   function supportY(x, fromY) {
     const floor = playerFloorY(x, fromY);
     let top = floor;
     for (const box of stepBoxes()) {
-      if (x + 7 > box.x0 && x - 7 < box.x1 && box.y0 < top && floor - box.y0 <= 16 && floor - box.y0 >= 4) top = box.y0;
+      const h = floor - box.y0;
+      // Small debris is stepped over by the feet. Taller lips still raise the body.
+      if (h <= 16) continue;
+      if (x + 7 > box.x0 && x - 7 < box.x1 && box.y0 < top && h <= 28) top = box.y0;
     }
     return top;
   }
 
+  function footMarks() {
+    const face = player.face || 1;
+    const phase = player.walk || 0;
+    const pace = player.strideScale || 1;
+    const stride = (player.sprinting ? 12 : player.crouch ? 4 : 8) * pace;
+    const wave = player.moving ? Math.sin(phase) : 0;
+    return {
+      nearX: player.x + face * (7 + wave * stride),
+      farX: player.x - face * (6 - wave * stride),
+      nearSwing: player.moving && wave > 0.05,
+      farSwing: player.moving && wave < -0.05,
+      wave,
+    };
+  }
+
+  function plantedBodyY() {
+    const floor = supportY(player.x, player.y);
+    const marks = footMarks();
+    const nearTop = smallTop(marks.nearX, floor);
+    const farTop = smallTop(marks.farX, floor);
+    // Stand on the lower planted foot so the other leg can rise onto the debris.
+    const plants = [];
+    if (!marks.nearSwing) plants.push(nearTop);
+    if (!marks.farSwing) plants.push(farTop);
+    if (!plants.length) plants.push(floor);
+    return Math.max(...plants);
+  }
+
+  function updateFeet(dt) {
+    if (!player || !map || player.mantleT > 0) return;
+    const floor = playerFloorY(player.x, player.y);
+    const marks = footMarks();
+    const face = player.face || 1;
+    const nearTop = smallTop(marks.nearX, floor);
+    const farTop = smallTop(marks.farX, floor);
+    const ahead = floor - smallTop(player.x + face * 18, floor);
+    const body = player.y;
+    // Foot lift is measured from the body, so a planted foot sits on the debris while the torso stays down.
+    const nearPlant = Math.max(0, body - nearTop);
+    const farPlant = Math.max(0, body - farTop);
+    const swingBoost = ahead > 1 ? 5 : 3.2;
+    const wantR = marks.nearSwing ? Math.max(nearPlant, ahead > 1 ? ahead + swingBoost : 3.2) : nearPlant;
+    const wantL = marks.farSwing ? Math.max(farPlant, ahead > 1 ? ahead + 3.5 : 2.2) : farPlant;
+    const k = Math.min(1, dt * 14);
+    player.footLiftR = (player.footLiftR || 0) + (wantR - (player.footLiftR || 0)) * k;
+    player.footLiftL = (player.footLiftL || 0) + (wantL - (player.footLiftL || 0)) * k;
+    player.footPlantR = nearPlant;
+    player.footPlantL = farPlant;
+  }
+
   function playerFloorY(x, fromY) {
-    if (!map.outdoor && player && !player.usingStairs) {
-      const bridge = deckBridgeY(x, player.y);
-      if (bridge != null) return bridge;
+    if (!map.outdoor && player && player.usingStairs) return floorYAt(x, fromY);
+    if (!map.outdoor && player) {
+      const deck = deckStandY(x, player.y);
+      if (deck != null) return deck;
+      if (player.onGround && stairFooting(player.x, player.y)) return player.y;
     }
     return floorYAt(x, fromY);
   }
@@ -1440,25 +1534,23 @@ export function createGame(canvas, audio, getSave, persist) {
     const wantCrouch = !onLadder() && (keys.has("ControlLeft") || keys.has("ControlRight") || keys.has("KeyC") || input.crouch);
     player.crouch = !!wantCrouch && player.onGround;
     player.climbing = onLadder() && (climbUp || climbDown || player.climbing && Math.abs(input.my) > 0.2);
-    const keyStair = input.stairUp || input.stairDown || keys.has("KeyW") || keys.has("KeyS") || keys.has("ArrowUp") || keys.has("ArrowDown");
-    const stickStair = Math.abs(input.my) > 0.45 && Math.abs(input.my) >= Math.abs(input.mx);
-    const wantStair = !!stair && !map.outdoor && (climbUp !== climbDown) && (keyStair || stickStair);
+    const stairDir = stairIntent();
+    const wantStair = !!stair && !map.outdoor && stairDir !== 0;
     if (wantStair) player.usingStairs = true;
     else if (player.usingStairs) {
-      const deck = map.outdoor ? null : deckBridgeY(player.x, player.y);
-      if (!stair || (deck != null && Math.abs(player.y - deck) <= 3)) player.usingStairs = false;
+      const deck = map.outdoor ? null : deckStandY(player.x, player.y);
+      if (stairDir === 0 || !stair || (deck != null && Math.abs(player.y - deck) <= 3)) player.usingStairs = false;
     }
     if ((stair || player.usingStairs) && (keys.has("KeyW") || keys.has("ArrowUp"))) stairJumpBlock = true;
-    const stairMove = !!player.usingStairs && player.onGround && !player.climbing && (climbUp !== climbDown) && (keyStair || stickStair);
+    const stairMove = !!player.usingStairs && player.onGround && !player.climbing && stairDir !== 0;
 
     let ix = 0;
     let moveMag = 1;
     if (stairMove) {
       const uphill = stair === T.STAIR_R ? 1 : -1;
-      ix = climbUp ? uphill : -uphill;
-    } else if (player.usingStairs && (left || right)) {
-      if (left) ix -= 1;
-      if (right) ix += 1;
+      ix = stairDir < 0 ? uphill : -uphill;
+    } else if (midStairHold()) {
+      ix = 0;
     } else {
       if (left) ix -= 1;
       if (right) ix += 1;
@@ -1476,7 +1568,7 @@ export function createGame(canvas, audio, getSave, persist) {
       speed = (player.backpedal ? 16 : 20) + t * (player.backpedal ? 14 : 28);
     }
     if (player.crouch) speed = 26;
-    if (sprint && !player.crouch) speed = 78;
+    if (sprint && !player.crouch) speed = 108;
     if (player.hp < player.maxHp * 0.38) speed *= 0.72;
     const load = loadRatio(carryKg());
     if (load > 0.7) speed *= clamp(1 - (load - 0.7) * 0.85, 0.52, 1);
@@ -1549,7 +1641,9 @@ export function createGame(canvas, audio, getSave, persist) {
     if (!(player.mantleT > 0)) {
     const nx = player.x + player.vx * dt;
     const blockedMove = solidBox(nx, player.y, 8, bodyH(), player.y) || playerPartsBlocked(nx, player.y, bodyH()) || monsterBlocks(nx, player.y, bodyH());
-    if (!blockedMove) player.x = nx;
+    if (midStairHold()) {
+      player.vx = 0;
+    } else if (!blockedMove) player.x = nx;
     else {
       const dir = ix || Math.sign(player.vx) || player.face;
       const box = player.onGround && !player.crouch ? climbTarget(dir) : null;
@@ -1557,22 +1651,42 @@ export function createGame(canvas, audio, getSave, persist) {
     }
 
     if (player.onGround && !player.climbing && !(player.mantleT > 0)) {
-      const step = supportY(player.x, player.y - 10);
+      const step = plantedBodyY();
       const rise = player.y - step;
-      if (rise > 0.4 && rise <= 34 && !playerPartsBlocked(player.x, step, bodyH())) player.y = step;
-      else if (rise < -0.4 && rise >= -34) player.y = step;
-      else if (rise < -34) {
+      if (rise > 0.35 && rise <= 18 && !playerPartsBlocked(player.x, step, bodyH())) {
+        // Body height follows the planted feet instead of snapping onto the lip.
+        player.y += (step - player.y) * Math.min(1, dt * 7);
+        if (Math.abs(player.y - step) < 0.35) player.y = step;
+        player.vy = 0;
+      } else if (rise > 18 && rise <= 34 && !playerPartsBlocked(player.x, step, bodyH())) {
+        player.y = step;
+        player.vy = 0;
+      } else if (rise < -0.35 && rise >= -18) {
+        player.y += (step - player.y) * Math.min(1, dt * 7);
+        if (Math.abs(player.y - step) < 0.35) player.y = step;
+        player.vy = 0;
+      } else if (rise < -18 && rise >= -34) {
+        player.y = step;
+        player.vy = 0;
+      } else if (rise < -34) {
         player.onGround = false;
         player.fallFrom = player.y;
+      } else {
+        player.y += (step - player.y) * Math.min(1, dt * 10);
+        player.vy = 0;
       }
     }
 
     const ny = player.y + player.vy * dt;
     if (player.mantleT > 0) {
       // already placed by the mantle arc
+    } else if (player.onGround && !player.climbing) {
+      // Stay planted while the body eases onto a low step. A tight landing window
+      // used to drop the soldier through the deck halfway up the lip.
+      player.vy = 0;
     } else if (player.vy >= 0 && !player.climbing) {
       const foot = supportY(player.x, player.y - 8);
-      if (ny >= foot && player.y <= foot + 4) {
+      if (ny >= foot - 1 && player.y <= foot + 14) {
         player.y = foot;
         player.vy = 0;
         player.onGround = true;
@@ -1587,7 +1701,7 @@ export function createGame(canvas, audio, getSave, persist) {
     } else player.vy = 0;
     }
     }
-    player.step = supportY(player.x, player.y) < playerFloorY(player.x, player.y) - 2 ? 1 : Math.max(0, (player.step || 0) - dt * 5);
+    player.step = plantedBodyY() < playerFloorY(player.x, player.y) - 2 ? 1 : Math.max(0, (player.step || 0) - dt * 5);
     unstickPlayer();
 
     if (wasGround && !player.onGround && player.fallFrom == null) player.fallFrom = player.y;
@@ -1608,16 +1722,19 @@ export function createGame(canvas, audio, getSave, persist) {
 
     player.x = clamp(player.x, 24, map.pxW - 24);
     player.moving = Math.abs(player.vx) > 8 || player.climbing;
+    player.strideScale = clamp(Math.abs(player.vx) / 48, 0.55, 1.85);
     if (player.moving) {
-      player.walk += dt * (sprint ? 11 : player.backpedal ? 6 : 8) * (player.hp < player.maxHp * 0.38 ? 0.7 : 1);
+      const pace = player.backpedal ? 6.2 : 7.4;
+      player.walk += dt * pace * player.strideScale * (sprint ? 1.15 : 1) * (player.hp < player.maxHp * 0.38 ? 0.7 : 1);
       footT -= dt;
       if (footT <= 0 && player.onGround) {
         footT = sprint ? 0.28 : 0.42;
         audio.footstep(!map.outdoor, player.hp < player.maxHp * 0.38);
       }
     }
-    if (sprint) player.stam = Math.max(0, player.stam - dt * 28 * (1 + Math.max(0, load - 0.5)));
-    else player.stam = Math.min(100, player.stam + dt * 16);
+    const stamMax = player.stamMax || 160;
+    if (sprint) player.stam = Math.max(0, player.stam - dt * 14 * (1 + Math.max(0, load - 0.5)));
+    else player.stam = Math.min(stamMax, player.stam + dt * 34);
     const bleed = bleedRate(player.limbs);
     if (bleed > 0 && showcaseHold <= 0) {
       player.hp -= bleed * dt * 0.55;
@@ -1667,9 +1784,22 @@ export function createGame(canvas, audio, getSave, persist) {
       }
     }
     if (aimingNow || showcaseHold > 0) {
-      if (Math.cos(player.aim) < -0.05) player.face = -1;
-      else if (Math.cos(player.aim) > 0.05) player.face = 1;
+      // Head tracks the aim; the body only turns once the aim crosses behind.
+      const facingAim = Math.cos(player.aim) * (player.face || 1);
+      if (facingAim < -0.32) player.face = Math.cos(player.aim) < 0 ? -1 : 1;
     }
+    const lookPitch = Math.atan2(Math.sin(player.aim), Math.cos(player.aim) * (player.face || 1));
+    let bendWant = 0;
+    if (lookPitch > 0.34) bendWant = Math.min(1, (lookPitch - 0.34) / 0.38);
+    else if (lookPitch < -0.34) bendWant = -Math.min(1, (-lookPitch - 0.34) / 0.36);
+    if (player.mantleT > 0) bendWant *= 0.2;
+    const bendEase = 1 - Math.exp(-dt / 0.3);
+    player.aimBend = (player.aimBend || 0) + (bendWant - (player.aimBend || 0)) * bendEase;
+    updateFeet(dt);
+    if (player.prevFace != null && player.prevFace !== player.face) player.turn = 1;
+    player.prevFace = player.face;
+    player.turn = Math.max(0, (player.turn || 0) - dt * 5.5);
+    player.crouchAmt = (player.crouchAmt || 0) + ((player.crouch ? 1 : 0) - (player.crouchAmt || 0)) * Math.min(1, dt * 9);
     updateGunTuck();
 
     player.recoil = Math.max(0, player.recoil - dt * 10);
@@ -1756,30 +1886,36 @@ export function createGame(canvas, audio, getSave, persist) {
   }
 
   function nearestInteract() {
+    let door = null;
+    let doorD = 46;
+    for (const seal of map.seals) {
+      if (!doorReachable(seal)) continue;
+      const b = sealBounds(seal);
+      const d = Math.abs(player.x - b.cx);
+      if (d < doorD) { doorD = d; door = seal; }
+    }
+    if (door) {
+      const b = sealBounds(door);
+      return { kind: "door", ref: door, x: b.cx, y: player.y - 14 };
+    }
+    let exit = null;
+    let exitD = 30;
+    for (let y = 0; y < map.h; y++) {
+      for (let x = 0; x < map.w; x++) {
+        if (map.tiles[y][x] !== T.EXIT) continue;
+        const d = len(player.x - (x * TILE + 16), (player.y - 14) - (y * TILE + 16));
+        if (d < exitD) { exitD = d; exit = { kind: "exit", ref: null, x: x * TILE + 16, y: y * TILE + 16 }; }
+      }
+    }
+    if (exit) return exit;
     let best = null;
     let bestD = 28;
     const consider = (x, y, kind, ref) => {
       const d = len(player.x - x, (player.y - 14) - y);
       if (d < bestD) { bestD = d; best = { kind, ref, x, y }; }
     };
-    for (const seal of map.seals) {
-      if (!doorReachable(seal)) continue;
-      const b = sealBounds(seal);
-      const d = Math.abs(player.x - b.cx);
-      if (d < bestD || best == null || best.kind !== "door") {
-        // doors use their own reach; still prefer a closer pickup on the same spot
-        if (best && best.kind !== "door" && bestD < d) continue;
-        bestD = d;
-        best = { kind: "door", ref: seal, x: b.cx, y: player.y - 14 };
-      }
-    }
     for (const p of map.pickups) if (!p.taken) consider(p.x, p.y, "pickup", p);
     for (const n of map.notes) consider(n.x, n.y, "note", n);
-    for (let y = 0; y < map.h; y++) {
-      for (let x = 0; x < map.w; x++) {
-        if (map.tiles[y][x] === T.EXIT) consider(x * TILE + 16, y * TILE + 16, "exit", null);
-      }
-    }
     return best;
   }
 
@@ -1828,7 +1964,7 @@ export function createGame(canvas, audio, getSave, persist) {
       return;
     }
     p.taken = true;
-    if (p.kind === "key") { carried.key = true; objectiveDone = map.need === "key"; toast("DOCKING KEYCARD"); }
+    if (p.kind === "key") { carried.key = true; objectiveDone = map.need === "key"; toast(map.id === 3 ? "REACTOR OVERRIDE KEY" : "DOCKING KEYCARD"); }
     else if (p.kind === "cell") { carried.cell = true; objectiveDone = map.need === "cell"; toast("POWER CELL"); }
     else if (p.kind === "fuel") {
       carried.fuel = (carried.fuel || 0) + 1;
@@ -1899,7 +2035,7 @@ export function createGame(canvas, audio, getSave, persist) {
       part.bruise = 0;
       part.pain = 0;
       player.inv.painkillers--;
-      player.stam = Math.min(100, player.stam + 12);
+      player.stam = Math.min(player.stamMax || 160, player.stam + 22);
       toast("PAIN DOWN");
     } else if (kind === "medkit") {
       useMedkit();
@@ -1998,15 +2134,41 @@ export function createGame(canvas, audio, getSave, persist) {
   function syncCursor() {
     const body = document.body;
     body.classList.remove("cursor-aim", "cursor-hand", "play-cursor");
-    if (input.touch || mode !== "play") return;
-    if (!cursors) {
-      cursors = makeCursorUrls();
-      body.style.setProperty("--cur-aim", `url(${cursors.aim}) 15 15`);
-      body.style.setProperty("--cur-hand", `url(${cursors.hand}) 10 2`);
-    }
+    if (input.touch || mode !== "play" || panelOpen) return;
     body.classList.add("play-cursor");
-    const hand = panelOpen || hoverHand;
-    body.classList.add(hand ? "cursor-hand" : "cursor-aim");
+    body.classList.add(hoverHand ? "cursor-hand" : "cursor-aim");
+  }
+
+  function adoptMouse() {
+    if (!input.touch) return;
+    input.touch = false;
+    input.mx = 0;
+    input.my = 0;
+    input.aimHeld = false;
+    input.aimX = 0;
+    input.aimY = 0;
+    input.fire = false;
+    if (mode === "play") document.getElementById("touch").classList.add("hidden");
+    syncCursor();
+  }
+
+  function drawCrosshair() {
+    if (input.touch || mode !== "play" || !input.mouseScreen || panelOpen) return;
+    const x = Math.round(input.mouseScreen.x);
+    const y = Math.round(input.mouseScreen.y);
+    const hand = hoverHand;
+    ctx.fillStyle = "#080a0d";
+    ctx.fillRect(x - 8, y - 1, 5, 3);
+    ctx.fillRect(x + 4, y - 1, 5, 3);
+    ctx.fillRect(x - 1, y - 8, 3, 5);
+    ctx.fillRect(x - 1, y + 4, 3, 5);
+    ctx.fillStyle = hand ? "#efe2b8" : "#f2f4f6";
+    ctx.fillRect(x - 7, y, 4, 1);
+    ctx.fillRect(x + 4, y, 4, 1);
+    ctx.fillRect(x, y - 7, 1, 4);
+    ctx.fillRect(x, y + 4, 1, 4);
+    ctx.fillStyle = hand ? "#c4a060" : "#c9322e";
+    ctx.fillRect(x, y, 1, 1);
   }
 
   function detachLeech(m, ripped) {
@@ -2230,7 +2392,7 @@ export function createGame(canvas, audio, getSave, persist) {
       }
 
       const wounded = m.hp < m.maxHp * 0.5;
-      // sustained chase stays under a walking player (48) and well under sprint (78)
+      // sustained chase stays under a walking player (48) and well under sprint (108)
       let speed = m.type === "brute" ? 26 : m.type === "stalker" ? 28 : m.type === "hound" ? 32 : m.type === "fused" && m.awake ? 30 : m.type === "splitjaw" ? 18 : m.type === "crawler" ? 22 : m.type === "spire" ? 18 : 30;
       if (wounded) speed *= m.type === "crew" ? 0.58 : 0.74;
       if (m.stagger > 0) speed *= 0.12;
@@ -2358,12 +2520,12 @@ export function createGame(canvas, audio, getSave, persist) {
     const def = GUNS[player.gun];
     const hpPct = clamp(player.hp / player.maxHp, 0, 1);
     ui.hp.style.width = `${hpPct * 100}%`;
-    ui.stam.style.width = `${player.stam}%`;
+    ui.stam.style.width = `${clamp(player.stam / (player.stamMax || 160), 0, 1) * 100}%`;
     const armPct = clamp(0.42 + save().upgrades.armor * 0.18, 0, 1);
     if (ui.arm) ui.arm.style.width = `${armPct * 100}%`;
     if (ui.bat) ui.bat.style.width = `${clamp(player.lampBat, 0, 100)}%`;
     if (ui.hpRead) ui.hpRead.textContent = String(Math.round(hpPct * 100));
-    if (ui.o2) ui.o2.textContent = String(Math.round(player.stam));
+    if (ui.o2) ui.o2.textContent = String(Math.round(clamp(player.stam / (player.stamMax || 160), 0, 1) * 100));
     if (ui.armRead) ui.armRead.textContent = String(Math.round(armPct * 100));
     if (ui.batRead) ui.batRead.textContent = String(Math.round(player.lampBat));
     if (ui.magPips) {
@@ -2401,7 +2563,10 @@ export function createGame(canvas, audio, getSave, persist) {
     if (prompt && showcaseHold <= 0 && settings().hints !== false) {
       ui.prompt.textContent = prompt;
       ui.prompt.classList.remove("hidden");
-    } else ui.prompt.classList.add("hidden");
+    } else {
+      ui.prompt.textContent = "";
+      ui.prompt.classList.add("hidden");
+    }
   }
 
   function drawAmmoPix(text, reloading) {
@@ -2488,6 +2653,7 @@ export function createGame(canvas, audio, getSave, persist) {
     drawStationBackdrop(ctx, map, cam.x, cam.y, worldW, worldH, time);
     if (mapLayer) ctx.drawImage(mapLayer, Math.round(-cam.x), Math.round(-cam.y));
     drawLiveTiles(ctx, map, cam.x, cam.y, worldW, worldH, time);
+    drawGrowths(ctx, map, cam.x, cam.y, worldW, worldH, time);
     ctx.save();
     ctx.translate(-cam.x, -cam.y);
     for (const seal of map.seals) drawDoor(ctx, seal, map, time);
@@ -2512,14 +2678,13 @@ export function createGame(canvas, audio, getSave, persist) {
       ctx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), p.size, p.size);
     }
     const grip = drawPlayer(ctx, { ...player, limp: !!player.limp, x: player.x - cam.x, y: player.y - cam.y }, save(), time);
-    if (player.mantleT > 0 && (player.mantle || 0) > 0.16 && (player.mantle || 0) < 0.9) {
-      if (player.climbProp) {
-        drawProp(ctx, { ...player.climbProp, x: player.climbProp.x - cam.x, y: player.climbProp.y - cam.y }, time);
-      } else if (player.climbLedge && player.climbBox && mapLayer) {
+    if (player.mantleT > 0 && (player.mantle || 0) > 0.08 && (player.mantle || 0) < 0.94) {
+      // Keep the crate behind the climber so the reaching hands and the knee on the lip stay visible.
+      if (player.climbLedge && player.climbBox && mapLayer) {
         const box = player.climbBox;
         ctx.save();
         ctx.beginPath();
-        ctx.rect(Math.round(box.x0 - cam.x) - 2, Math.round(box.y0 - cam.y), Math.round(box.x1 - box.x0) + 8, Math.round(box.h) + 4);
+        ctx.rect(Math.round(box.x0 - cam.x) - 2, Math.round(box.y0 - cam.y), Math.round(box.x1 - box.x0) + 8, 5);
         ctx.clip();
         ctx.drawImage(mapLayer, Math.round(-cam.x), Math.round(-cam.y));
         ctx.restore();
@@ -3040,6 +3205,7 @@ export function createGame(canvas, audio, getSave, persist) {
     drawWorld();
     ctx.restore();
     drawLighting();
+    drawCrosshair();
     if (settings().fps) drawText(ctx, "FPS " + Math.round(fps), 8, VIEW_H - 14, "#c8d0c4");
     if (map.outdoor) drawPlanetHaze();
     if (player.hp < player.maxHp * 0.45 || player.hurt > 0) {
@@ -3083,7 +3249,16 @@ export function createGame(canvas, audio, getSave, persist) {
         hudT = 0.08;
         syncHud();
       }
-      audio.update(dt, player.hp < player.maxHp * 0.4, true, map && map.outdoor ? "planet" : "station");
+      let heat = muzzle > 0 ? 1 : 0;
+      if (player) {
+        for (const m of monsters) {
+          if (m.dead) continue;
+          const dist = Math.hypot(m.x - player.x, m.y - player.y);
+          if (dist < 260) heat = Math.max(heat, 1 - dist / 260);
+          if (m.state === "chase" && dist < 340) heat = Math.max(heat, 0.72);
+        }
+      }
+      audio.update(dt, player.hp < player.maxHp * 0.4, true, map && map.outdoor ? "planet" : "station", heat);
     } else if (mode === "crash") {
       crashT -= dt;
       crashSkipLock = Math.max(0, crashSkipLock - dt);
@@ -3174,15 +3349,18 @@ export function createGame(canvas, audio, getSave, persist) {
 
   canvas.addEventListener("mousedown", (e) => {
     audio.unlock();
+    adoptMouse();
     if (mode === "play" && e.button === 0) input.fire = true;
   });
   window.addEventListener("mouseup", () => { input.fire = false; });
   canvas.addEventListener("mousemove", (e) => {
+    adoptMouse();
     const rect = canvas.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * VIEW_W;
     const y = ((e.clientY - rect.top) / rect.height) * VIEW_H;
     const z = zoom || 1;
     input.mouseWorld = { x: cam.x + x / z, y: cam.y + y / z };
+    input.mouseScreen = { x, y };
     if (mode === "play" && map && player && !panelOpen) {
       const it = nearestInteract();
       hoverHand = !!it;
@@ -3307,6 +3485,16 @@ export function createGame(canvas, audio, getSave, persist) {
     getMode: () => mode,
     getDeck: () => currentDeck,
     getFps: () => fps,
+    debug() {
+      return {
+        mode,
+        deck: currentDeck,
+        objectiveDone,
+        carried: { ...carried },
+        seals: map ? map.seals.map((s) => ({ tx: s.tx, locked: s.locked, open: s.open, breach: s.breach })) : [],
+        prompt,
+      };
+    },
     getPlayer: () => player,
     getMonsters: () => monsters,
     getSave: save,
@@ -3334,6 +3522,23 @@ export function createGame(canvas, audio, getSave, persist) {
     resizeView,
     setFullLight(v) { fullLight = !!v; },
     setCloseup(v) { closeup = v || 0; },
+    stageGrowth() {
+      startDeck(1, false);
+      fullLight = true;
+      player.lamp = true;
+      monsters = [];
+      const growth = (map.growths || []).find((g) => g.y > 80 && g.y < 220) || (map.growths || [])[0];
+      if (growth) {
+        player.x = growth.x - 36;
+        player.y = floorYAt(player.x, growth.y + 40);
+        camFocusX = growth.x + 8;
+      }
+      closeup = 3;
+      showcaseHold = 20;
+      ui.hud.classList.add("hidden");
+      document.getElementById("btn-pause").classList.add("hidden");
+      document.getElementById("touch").classList.add("hidden");
+    },
     stageTraversal(kind) {
       startDeck(1, false);
       fullLight = true;

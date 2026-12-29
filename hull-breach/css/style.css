@@ -38,9 +38,9 @@ canvas, img, #body-sil, .inv-ico, .stick, .knob, .tbtn, .beacon i, .bar, .bar i,
   image-rendering: pixelated;
 }
 
-body.play-cursor, body.play-cursor * { cursor: inherit; }
-body.cursor-aim, body.cursor-aim * { cursor: var(--cur-aim), crosshair; }
-body.cursor-hand, body.cursor-hand * { cursor: var(--cur-hand), pointer; }
+body.play-cursor, body.play-cursor * { cursor: none; }
+body.cursor-aim, body.cursor-aim * { cursor: none; }
+body.cursor-hand, body.cursor-hand * { cursor: none; }
 
 #app {
   position: relative;

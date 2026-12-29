@@ -262,9 +262,9 @@ function parseDeck(def) {
     d.seal = seal;
   }
 
-  if (!def.outdoor) scatterDressing(def, tiles, props, w, h);
+  if (!def.outdoor) scatterDressing(def, tiles, props, w, h, doors, seals);
   else {
-    props.push({ kind: "wreck", x: spawn.x + 176, y: spawn.y });
+    props.push({ kind: "wreck", x: spawn.x + 340, y: spawn.y });
     props.push({ kind: "pod", x: 7 * TILE + 16, y: spawn.y });
     let floraI = 0;
     for (let x = 14; x < w - 4; x += 6) {
@@ -277,7 +277,7 @@ function parseDeck(def) {
     }
   }
 
-  return {
+  const built = {
     ...def,
     w,
     h,
@@ -293,18 +293,117 @@ function parseDeck(def) {
     spawn,
     pxW: w * TILE,
     pxH: h * TILE,
+    growths: [],
   };
+  clearApproaches(built);
+  built.growths = scatterGrowths(built);
+  return built;
 }
 
-function scatterDressing(def, tiles, props, w, h) {
+function approachSpots(map) {
+  const spots = [];
+  const mark = (x, y, rx, ry) => spots.push({ x, y, rx, ry });
+  for (const seal of map.seals || []) {
+    const bot = Math.max(...seal.tiles.map((t) => t.ty));
+    mark(seal.tx * TILE + 16, bot * TILE + TILE, 148, 52);
+  }
+  for (let y = 0; y < map.h; y++) {
+    for (let x = 0; x < map.w; x++) {
+      const tile = map.tiles[y][x];
+      if (tile === T.EXIT) mark(x * TILE + 16, (y + 1) * TILE, 148, 52);
+      if (tile === T.LADDER) {
+        const top = y === 0 || map.tiles[y - 1][x] !== T.LADDER;
+        const bot = y === map.h - 1 || map.tiles[y + 1][x] !== T.LADDER;
+        if (top || bot) mark(x * TILE + 16, (y + 1) * TILE, 120, 56);
+      }
+      if (isStairTile(tile)) {
+        const end = !isStairTile(tileAt(map, x - 1, y)) || !isStairTile(tileAt(map, x + 1, y))
+          || !isStairTile(tileAt(map, x, y + 1)) || !isStairTile(tileAt(map, x, y - 1));
+        if (end) {
+          mark(x * TILE + 16, (y + 1) * TILE, 112, 56);
+          mark(x * TILE + 16, y * TILE, 112, 40);
+        }
+      }
+    }
+  }
+  return spots;
+}
+
+function inApproach(spots, x, y) {
+  return spots.some((s) => Math.abs(x - s.x) <= s.rx && Math.abs(y - s.y) <= s.ry);
+}
+
+function clearApproaches(map) {
+  const spots = approachSpots(map);
+  map.props = map.props.filter((p) => p.kind === "pod" || !inApproach(spots, p.x, p.y));
+  map.corpses = map.corpses.filter((c) => !inApproach(spots, c.x, c.y));
+  map.monsters = map.monsters.filter((m) => !inApproach(spots, m.x, m.y));
+  const objective = new Set(["key", "cell", "fuel"]);
+  map.pickups = map.pickups.filter((p) => objective.has(p.kind) || !inApproach(spots, p.x, p.y));
+  map.notes = (map.notes || []).filter((n) => !inApproach(spots, n.x, n.y) && map.props.some((prop) => prop.kind === "console" && Math.abs(prop.x - n.x) < 6));
+}
+
+function scatterGrowths(map) {
+  const growths = [];
+  if (map.outdoor) return growths;
+  const spots = approachSpots(map);
+  for (let y = 1; y < map.h - 1; y++) {
+    for (let x = 2; x < map.w - 2; x++) {
+      if (map.tiles[y][x] !== T.AIR && map.tiles[y][x] !== T.VENT) continue;
+      const n = (x * 41 + y * 67 + map.id * 23) & 255;
+      const ceil = map.tiles[y - 1][x] === T.WALL;
+      const left = map.tiles[y][x - 1] === T.WALL;
+      const right = map.tiles[y][x + 1] === T.WALL;
+      const floor = map.tiles[y + 1][x] === T.FLOOR || isStairTile(map.tiles[y + 1][x]);
+      const corner = (left || right) && (ceil || floor);
+      const wallFace = (left || right) && !floor;
+      const corridor = floor && map.tiles[y][x] === T.AIR;
+      if (!ceil && !corner && !wallFace && !corridor) continue;
+      if (corridor && !ceil && !corner) {
+        if (n % 5 !== 2) continue;
+      } else if (wallFace && !ceil && !corner) {
+        if (n % 6 !== 1) continue;
+      } else if (n % 7 !== 1 && n % 9 !== 3) continue;
+      const gx = x * TILE + 6 + (n % 18);
+      const gy = corridor && !ceil
+        ? (y + 1) * TILE - 52 - (n % 16)
+        : ceil ? y * TILE + 10 + (n % 6) : wallFace && !corner ? y * TILE + 16 + (n % 10) : (y + 1) * TILE - 18;
+      const stand = floor ? (y + 1) * TILE : gy + 24;
+      if (inApproach(spots, gx, stand)) continue;
+      growths.push({
+        x: gx,
+        y: gy,
+        seed: n,
+        ceil,
+        corner,
+        flip: (n & 2) === 0,
+      });
+    }
+  }
+  return growths;
+}
+
+function scatterDressing(def, tiles, props, w, h, doors, seals) {
   const taken = (x, y) => props.some((p) => Math.abs(p.x - (x * TILE + 16)) < 18 && Math.abs(p.y - y * TILE) < 8);
+  const blocked = (x, y) => {
+    for (const d of doors) {
+      if (Math.abs(d.tx - x) <= 4 && Math.abs(d.ty - y) <= 2) return true;
+    }
+    for (let yy = Math.max(0, y - 2); yy <= Math.min(h - 1, y + 2); yy++) {
+      for (let xx = Math.max(0, x - 2); xx <= Math.min(w - 1, x + 2); xx++) {
+        const tile = tiles[yy][xx];
+        if (tile === T.EXIT || tile === T.LADDER || isStairTile(tile)) return true;
+      }
+    }
+    return false;
+  };
   for (let y = 1; y < h - 1; y++) {
     for (let x = 2; x < w - 2; x++) {
       if (tiles[y][x] !== T.AIR || tiles[y + 1][x] !== T.FLOOR) continue;
       const n = (x * 19 + y * 47 + def.id * 13) & 255;
       const stand = (y + 1) * TILE;
       const cx = x * TILE + 16;
-      if (taken(x, y + 1)) continue;
+      if (taken(x, y + 1) || blocked(x, y)) continue;
       if (n % 11 === 0) props.push({ kind: "puddle", x: cx, y: stand });
       else if (n % 13 === 2) props.push({ kind: "debris", x: cx, y: stand });
       else if (n % 17 === 4) props.push({ kind: "panel", x: cx, y: stand });
@@ -522,6 +621,7 @@ export function cloneDeck(id) {
     lights: src.lights.map((l) => ({ ...l })),
     corpses: src.corpses.map((c) => ({ ...c })),
     notes: src.notes.map((n) => ({ ...n })),
+    growths: (src.growths || []).map((g) => ({ ...g })),
     spawn: { ...src.spawn },
   };
 }

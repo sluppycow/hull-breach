@@ -1,3 +1,5 @@
+import { createPhonkEngine } from "./music.js";
+
 export function createAudio() {
   let ctx = null;
   let master = null;
@@ -9,6 +11,9 @@ export function createAudio() {
   let rumble = null;
   let heartTimer = 0;
   let clangTimer = 4;
+  let phonk = null;
+  let musicOn = true;
+  let scene = "menu";
   const levels = { master: 0.8, music: 0.55, sfx: 0.85, ambience: 0.7 };
 
   function ensure() {
@@ -31,9 +36,18 @@ export function createAudio() {
   function applyLevels() {
     if (!master) return;
     master.gain.value = muted ? 0 : levels.master;
-    musicBus.gain.value = levels.music;
+    musicBus.gain.value = musicOn ? levels.music : 0;
     sfxBus.gain.value = levels.sfx;
     ambBus.gain.value = levels.ambience;
+    if (phonk) phonk.setEnabled(musicOn && !muted);
+  }
+
+  function ensurePhonk() {
+    if (!ctx || phonk) return;
+    phonk = createPhonkEngine(ctx, musicBus);
+    phonk.setMode(scene === "menu" ? "menu" : "explore");
+    phonk.setEnabled(musicOn && !muted);
+    phonk.start();
   }
 
   function unlock() {
@@ -52,6 +66,7 @@ export function createAudio() {
     }
     unlocked = true;
     if (!rumble) startRumble();
+    ensurePhonk();
   }
 
   function envGain(duration, peak = 0.2, bus) {
@@ -135,9 +150,20 @@ export function createAudio() {
       for (const k of ["master", "music", "sfx", "ambience"]) {
         if (typeof next[k] === "number") levels[k] = Math.max(0, Math.min(1, next[k]));
       }
+      if (typeof next.musicOn === "boolean") musicOn = next.musicOn;
       applyLevels();
     },
-    setScene() {},
+    setMusicOn(v) {
+      musicOn = !!v;
+      applyLevels();
+    },
+    setScene(next) {
+      scene = next || "menu";
+      if (!phonk) return;
+      if (scene === "menu") phonk.setMode("menu");
+      else if (scene === "planet") phonk.setMode("planet");
+      else phonk.setMode("explore");
+    },
     footstep(metal = true, heavy = false) {
       burst(heavy ? 0.09 : 0.06, heavy ? 0.16 : 0.09, metal ? 180 : 140, 0.7);
       tone(heavy ? 70 : 90, 0.05, "square", 0.03, 40);
@@ -221,12 +247,17 @@ export function createAudio() {
       tone(180 + Math.random() * 80, 0.4, "triangle", 0.03, 90, ambBus);
       burst(0.2, 0.03, 900, 1.5, ambBus);
     },
-    ui() { tone(320, 0.05, "square", 0.03, 240, musicBus); },
+    ui() { tone(320, 0.05, "square", 0.03, 240, sfxBus); },
     mantle() {
       burst(0.08, 0.1, 200, 0.7);
       tone(80, 0.06, "square", 0.03, 46);
     },
-    update(dt, lowHp, playing) {
+    update(dt, lowHp, playing, nextScene, heat) {
+      if (nextScene) this.setScene(playing ? nextScene : "menu");
+      if (phonk) {
+        phonk.setHeat(playing ? heat || 0 : 0);
+        phonk.tick();
+      }
       if (!unlocked || muted || !playing) return;
       clangTimer -= dt;
       if (clangTimer <= 0) {

@@ -99,6 +99,7 @@ function fillSettings() {
   set("set-quality", s.quality || "low");
   set("set-gore", s.gore || "med");
   set("set-laser", s.laser || "green");
+  check("set-music-on", s.musicOn !== false);
   check("set-shake", s.shake !== false);
   check("set-aim", !!s.aimAssist);
   check("set-left", !!s.leftHand);
@@ -253,6 +254,7 @@ function bindSettings() {
       applySettings();
     });
   };
+  flag("set-music-on", "musicOn");
   flag("set-shake", "shake");
   flag("set-aim", "aimAssist");
   flag("set-left", "leftHand");
@@ -580,6 +582,17 @@ fitRotate();
 fitCanvas();
 
 window.__HULL = {
+  renderPhonkPreview: async (seconds = 34) => {
+    const music = await import("./music.js");
+    const buffer = await music.renderPhonkPreview(seconds);
+    const wav = music.audioBufferToWav(buffer);
+    const bytes = new Uint8Array(wav);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(bin);
+  },
   game,
   getSave: () => save,
   setSave: (next) => { save = next; persist(); },
@@ -593,6 +606,7 @@ window.__HULL = {
   stageLineup: () => game.stageLineup(),
   stageCloseupSpecialist: () => game.stageCloseupSpecialist(),
   stageTraversal: (kind) => game.stageTraversal(kind),
+  stageGrowth: () => game.stageGrowth(),
   stageClimb: (phase) => game.stageClimb(phase),
   stageReload: (phase) => game.stageReload(phase),
   nudge: (dir, jump) => game.nudge(dir, jump),

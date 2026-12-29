@@ -166,6 +166,7 @@ export function defaultSettings() {
   return {
     master: 0.8,
     music: 0.55,
+    musicOn: true,
     sfx: 0.85,
     ambience: 0.7,
     quality: "low",
