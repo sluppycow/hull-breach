@@ -1,5 +1,5 @@
 import { TILE, T, cloneDeck, tileSolid, tileAt, tileBlocksLight, stairSurfaceY } from "./maps.js";
-import { GUNS } from "./save.js";
+import { GUNS, smokeColor } from "./save.js";
 import { drawText } from "./font.js";
 import {
   MAX_CARRY, ITEMS, LIMBS, freshLimbs, freshInv, bleedRate, totalWeight, loadRatio,
@@ -1082,14 +1082,18 @@ export function createGame(canvas, audio, getSave, persist) {
       grounded: false,
     });
     if (casings.length > 40) casings.shift();
-    const puffs = def.id === "shotgun" || def.id === "rail" ? 4 : 3;
+    const puffs = def.id === "shotgun" || def.id === "rail" ? 6 : 5;
+    const tint = save().gunSmoke || "grey";
     for (let i = 0; i < puffs; i++) {
       smoke.push({
-        x: ox, y: oy,
-        vx: Math.cos(player.aim) * (20 + Math.random() * 24),
-        vy: Math.sin(player.aim) * 16 - 20 - Math.random() * 12,
-        life: 0.9 + Math.random() * 0.4,
-        r: def.id === "shotgun" ? 6.4 : 4.4,
+        x: ox + Math.cos(player.aim) * (i * 2),
+        y: oy + Math.sin(player.aim) * (i * 2),
+        vx: Math.cos(player.aim) * (18 + Math.random() * 28) + (Math.random() - 0.5) * 16,
+        vy: Math.sin(player.aim) * 14 - 16 - Math.random() * 18,
+        life: 1.15 + Math.random() * 0.45,
+        r: (def.id === "shotgun" ? 7.2 : 5.2) + Math.random() * 1.6,
+        tint,
+        salt: i * 1.7 + Math.random(),
       });
     }
     audio.casing();
@@ -2995,9 +2999,19 @@ export function createGame(canvas, audio, getSave, persist) {
     }
     drawEyeGlints(ctx, monsters, cam.x, cam.y, player, inBeam, z);
     for (const s of smoke) {
-      const a = Math.max(0, Math.min(0.65, s.life * 0.65));
-      ctx.fillStyle = `rgba(186, 182, 172, ${a})`;
-      ctx.fillRect(Math.round(sx(s.x)), Math.round(sy(s.y)), Math.max(1, Math.ceil(s.r * z)), Math.max(1, Math.ceil(s.r * 0.7 * z)));
+      const a = Math.max(0, Math.min(0.92, s.life * 0.78));
+      const px = Math.round(sx(s.x));
+      const py = Math.round(sy(s.y));
+      const r = Math.max(2, Math.ceil(s.r * z));
+      ctx.globalAlpha = a;
+      ctx.fillStyle = smokeColor(s.tint || save().gunSmoke || "grey", time, s.salt || 0);
+      ctx.fillRect(px, py, r, Math.max(2, r - 1));
+      ctx.fillRect(px - 1, py + 1, 2, Math.max(1, r - 2));
+      ctx.fillRect(px + r - 1, py - 1, 2, 2);
+      ctx.fillRect(px + 1, py + r - 1, Math.max(1, r - 2), 1);
+      ctx.globalAlpha = Math.min(1, a + 0.15);
+      ctx.fillRect(px + 1, py, Math.max(1, r - 2), 1);
+      ctx.globalAlpha = 1;
     }
   }
 

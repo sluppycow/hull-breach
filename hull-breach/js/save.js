@@ -118,6 +118,29 @@ export const LAMPS = [
   { id: "green", name: "NVG GREEN", cost: 45 },
 ];
 
+export const SMOKE_TINTS = [
+  { id: "grey", name: "DEFAULT GREY", color: "#bab6ac" },
+  { id: "white", name: "WHITE", color: "#f4f1ea" },
+  { id: "black", name: "BLACK", color: "#2a2826" },
+  { id: "red", name: "RED", color: "#e05048" },
+  { id: "orange", name: "ORANGE", color: "#e89040" },
+  { id: "yellow", name: "YELLOW", color: "#e0d050" },
+  { id: "green", name: "GREEN", color: "#48c868" },
+  { id: "cyan", name: "CYAN", color: "#40c8d0" },
+  { id: "blue", name: "BLUE", color: "#5088e8" },
+  { id: "purple", name: "PURPLE", color: "#a868e0" },
+  { id: "pink", name: "PINK", color: "#e878b0" },
+  { id: "rainbow", name: "RAINBOW", color: "#f4f1ea" },
+];
+
+export const SMOKE_RAINBOW = ["#f4f1ea", "#e05048", "#e89040", "#e0d050", "#48c868", "#40c8d0", "#5088e8", "#a868e0", "#e878b0"];
+
+export function smokeColor(id, time = 0, salt = 0) {
+  if (id === "rainbow") return SMOKE_RAINBOW[Math.abs(Math.floor(time * 7 + salt)) % SMOKE_RAINBOW.length];
+  const hit = SMOKE_TINTS.find((tint) => tint.id === id);
+  return (hit && hit.color) || SMOKE_TINTS[0].color;
+}
+
 export function defaultSave() {
   return {
     scrap: 0,
@@ -130,6 +153,7 @@ export function defaultSave() {
     suit: "grey",
     visor: "amber",
     lampTint: "white",
+    gunSmoke: "grey",
     unlocked: [1],
     cleared: [],
     muted: false,
@@ -169,6 +193,7 @@ export function loadSave() {
     if (!["low", "med", "high"].includes(data.settings.quality)) data.settings.quality = "low";
     if (!Array.isArray(data.owned) || !data.owned.includes("pistol")) data.owned = ["pistol", ...(data.owned || [])];
     if (!data.owned.includes(data.equipped)) data.equipped = "pistol";
+    if (!SMOKE_TINTS.some((tint) => tint.id === data.gunSmoke)) data.gunSmoke = "grey";
     return data;
   } catch {
     return defaultSave();

@@ -15,7 +15,7 @@ python3 -m http.server 8080
 
 Progress, scrap, guns, upgrades, cosmetics, and settings are stored in `localStorage`.
 
-Sound sources and licenses are listed in `CREDITS.md`.
+All sound is synthesized in the browser with WebAudio.
 
 ## Decks
 

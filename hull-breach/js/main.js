@@ -1,5 +1,5 @@
 import { createAudio } from "./audio.js";
-import { loadSave, writeSave, defaultSave, defaultSettings, GUNS, UPGRADES, SUITS, VISORS, LAMPS, upgradeCost } from "./save.js";
+import { loadSave, writeSave, defaultSave, defaultSettings, GUNS, UPGRADES, SUITS, VISORS, LAMPS, SMOKE_TINTS, SMOKE_RAINBOW, upgradeCost } from "./save.js";
 import { DECKS, validateDecks } from "./maps.js";
 import { drawGunIcon, drawSuitIcon } from "./art.js";
 import { createGame } from "./game.js";
@@ -26,6 +26,64 @@ function applySettings() {
   document.body.classList.toggle("left-hand", !!s.leftHand);
 }
 
+function paintSmokeSwatch(canvas, id) {
+  const g = canvas.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = "#0c0e11";
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  if (id === "rainbow") {
+    for (let i = 0; i < SMOKE_RAINBOW.length; i++) {
+      g.fillStyle = SMOKE_RAINBOW[i];
+      g.fillRect(1 + (i % 3) * 4, 1 + Math.floor(i / 3) * 4, 4, 4);
+    }
+    return;
+  }
+  const tint = SMOKE_TINTS.find((item) => item.id === id) || SMOKE_TINTS[0];
+  g.fillStyle = tint.color;
+  g.fillRect(2, 3, 8, 6);
+  g.fillRect(5, 1, 6, 4);
+  g.fillRect(1, 6, 4, 4);
+  g.fillStyle = id === "black" ? "#4a4642" : "#ffffff";
+  g.fillRect(4, 3, 2, 1);
+}
+
+function setGunSmoke(id) {
+  if (!SMOKE_TINTS.some((tint) => tint.id === id)) return;
+  save.gunSmoke = id;
+  persist();
+  audio.unlock();
+  audio.ui();
+  syncSmokeSwatches();
+}
+
+function syncSmokeSwatches() {
+  const current = save.gunSmoke || "grey";
+  document.querySelectorAll(".smoke-swatch").forEach((btn) => {
+    btn.classList.toggle("on", btn.dataset.smoke === current);
+    btn.setAttribute("aria-pressed", btn.dataset.smoke === current ? "true" : "false");
+  });
+}
+
+function mountSmokeSwatches(root) {
+  if (!root || root.childElementCount) return;
+  for (const tint of SMOKE_TINTS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "smoke-swatch";
+    btn.dataset.smoke = tint.id;
+    btn.title = tint.name;
+    btn.setAttribute("aria-label", "GUN SMOKE " + tint.name);
+    const canvas = document.createElement("canvas");
+    canvas.width = 13;
+    canvas.height = 13;
+    paintSmokeSwatch(canvas, tint.id);
+    btn.appendChild(canvas);
+    btn.addEventListener("click", () => setGunSmoke(tint.id));
+    root.appendChild(btn);
+  }
+  syncSmokeSwatches();
+}
+
 function fillSettings() {
   const s = save.settings || defaultSettings();
   const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
@@ -47,6 +105,7 @@ function fillSettings() {
   check("set-hints", s.hints !== false);
   check("set-fps", !!s.fps);
   refreshSettingsWidgets();
+  syncSmokeSwatches();
 }
 
 function dressSettings() {
@@ -387,6 +446,14 @@ function renderArmory() {
         body.appendChild(row);
       }
     }
+    const pick = document.createElement("div");
+    pick.className = "smoke-pick";
+    pick.innerHTML = "<h3>GUN SMOKE</h3><p>Muzzle smoke color for every gun.</p>";
+    const swatches = document.createElement("div");
+    swatches.className = "smoke-swatches";
+    pick.appendChild(swatches);
+    body.appendChild(pick);
+    mountSmokeSwatches(swatches);
   }
 }
 
@@ -499,6 +566,7 @@ window.addEventListener("pointerdown", (e) => {
 
 dressSettings();
 bindSettings();
+mountSmokeSwatches(document.getElementById("set-smoke"));
 applySettings();
 fillSettings();
 document.querySelectorAll(".menu-btn").forEach((btn) => {
