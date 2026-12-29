@@ -8,7 +8,7 @@ import {
 import {
   drawColumn, drawDoor, drawProp, drawCorpse, drawPickup, drawPlayer, drawMonster,
   bakeMapLayer, drawLiveTiles, drawStationBackdrop, drawGrowths, drawGrowthGlows, drawBlood, drawCrashScene,
-  drawCasing, drawGunIcon, drawEyeGlints, drawTitleScene, drawClimbGrip, LAMP_PAL, PLAYER_H, gunLength,
+  drawCasing, drawGunIcon, drawEyeGlints, drawTitleScene, drawClimbGrip, drawKillScene, LAMP_PAL, PLAYER_H, gunLength,
 } from "./art.js";
 
 let VIEW_W = 640;
@@ -130,6 +130,10 @@ function monsterHp(type) {
 
   const PROP_SPEC = {
     debris: { hw: 11, h: 13, mode: "step" },
+    scrapmetal: { hw: 12, h: 10, mode: "step" },
+    pipebit: { hw: 14, h: 8, mode: "step" },
+    hullbit: { hw: 11, h: 14, mode: "step" },
+    cratebit: { hw: 13, h: 12, mode: "step" },
     gurney: { hw: 16, h: 15, mode: "step" },
     panel: { hw: 8, h: 16, mode: "step" },
     console: { hw: 10, h: 17, mode: "mantle" },
@@ -146,7 +150,7 @@ function monsterHp(type) {
   function propSpec(p) {
     // Loot crates stay walk-through. Wreck and pod stay open so the crash route and extraction still work.
     if (!p || p.kind === "crate" || p.kind === "medcrate" || p.kind === "ammocase" || p.kind === "supply") return null;
-    if (p.kind === "wreck" || p.kind === "pod" || p.kind === "cable" || p.kind === "puddle") return null;
+    if (p.kind === "wreck" || p.kind === "pod" || p.kind === "cable" || p.kind === "puddle" || p.kind === "wirecoil" || p.kind === "wallscrap") return null;
     return PROP_SPEC[p.kind] || null;
   }
 
@@ -243,6 +247,7 @@ export function createGame(canvas, audio, getSave, persist) {
   let zoom = 1;
   let closeup = 0;
   let dying = 0;
+  let killScene = null;
   let camFocusX = null;
   let mapLayer = null;
   let grain = null;
@@ -470,6 +475,7 @@ export function createGame(canvas, audio, getSave, persist) {
     camFocusX = null;
     camSmoothY = null;
     dying = 0;
+    killScene = null;
     decals = [];
     casings = [];
     smoke = [];
@@ -612,7 +618,7 @@ export function createGame(canvas, audio, getSave, persist) {
     syncBodyPanel();
   }
 
-  function killPlayer() {
+  function killPlayer(killer) {
     player.hp = 0;
     player.crumple = 0.01;
     dying = 0.85;
@@ -623,6 +629,203 @@ export function createGame(canvas, audio, getSave, persist) {
     ui.hud.classList.add("hidden");
     document.getElementById("btn-pause").classList.add("hidden");
     document.getElementById("touch").classList.add("hidden");
+    if (killer && (killer.type === "brute" || killer.type === "splitjaw" || killer.type === "leech")) {
+      beginKillScene(killer);
+    }
+  }
+
+  function beginKillScene(killer) {
+    const face = killer.x >= player.x ? -1 : 1;
+    killer.face = face;
+    killer.latched = false;
+    killer.ceil = false;
+    killer.y = floorYAt(killer.x, player.y);
+    killScene = {
+      type: killer.type,
+      monster: killer,
+      t: 0,
+      dur: killer.type === "splitjaw" ? 2.35 : killer.type === "brute" ? 2.15 : 2.05,
+      hold: false,
+      beat: 0,
+      face,
+      px: player.x,
+      py: player.y,
+      mx: killer.x,
+      my: killer.y,
+    };
+    dying = killScene.dur + 0.15;
+    player.crumple = 0;
+    camFocusX = (player.x + killer.x) * 0.5;
+    camSmoothY = null;
+    closeup = 2;
+    player.lamp = true;
+    player.face = face < 0 ? 1 : -1;
+    player.aim = player.face > 0 ? 0.02 : Math.PI - 0.02;
+    killer.jawOpen = killer.type === "splitjaw" ? 4 : null;
+    mode = "dying";
+  }
+
+  function goreSpray(x, y, n, spread) {
+    const room = Math.max(0, 64 - particles.length);
+    const count = Math.min(n, room);
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x, y,
+        vx: (Math.random() - 0.5) * spread,
+        vy: -30 - Math.random() * spread * 0.6,
+        life: 0.28 + Math.random() * 0.35,
+        color: i % 3 ? "#a0242c" : "#6a1010",
+        size: i % 5 === 0 ? 2 : 1,
+      });
+    }
+  }
+
+  function killSceneView() {
+    const killer = killScene.monster;
+    const lift = killScene.lift || 0;
+    const shake = killScene.shake || 0;
+    return {
+      type: killScene.type,
+      t: killScene.t,
+      face: killScene.face,
+      lift,
+      px: killScene.px - cam.x,
+      py: killScene.py - cam.y,
+      mx: killer.x - cam.x + shake,
+      my: killer.y - cam.y - lift,
+      time,
+      cosmetics: save(),
+      player: {
+        ...player,
+        x: killScene.px - cam.x,
+        y: killScene.py - cam.y,
+        moving: false,
+        crouch: false,
+        crumple: 0,
+        lamp: true,
+      },
+      killer: {
+        ...killer,
+        x: killer.x - cam.x + shake,
+        y: killer.y - cam.y - lift,
+        face: killScene.face,
+        ceil: false,
+        jawOpen: killer.jawOpen,
+      },
+    };
+  }
+
+  function poseKillScene() {
+    const s = killScene;
+    if (!s) return;
+    if (s.type === "brute") {
+      s.monster.x = s.mx;
+      s.monster.y = s.my;
+      s.lift = 0;
+      s.shake = 0;
+    } else if (s.type === "splitjaw") {
+      const open = Math.min(4, Math.round(Math.min(1, s.t / 0.28) * 4));
+      s.monster.jawOpen = open;
+      const lunge = s.t < 0.26 ? 0 : Math.min(1, (s.t - 0.26) / 0.28);
+      const targetX = s.px - s.face * 4;
+      const back = s.t < 1.78 ? 0 : Math.min(1, (s.t - 1.78) / 0.28);
+      s.monster.x = s.mx + (targetX - s.mx) * lunge + s.face * back * 22;
+      s.monster.y = s.my;
+      s.shake = s.t > 0.7 && s.t < 1.72 ? (Math.sin(s.t * 36) > 0 ? 3 : -3) : 0;
+      if (s.t < 0.52) s.lift = Math.round(lunge * 4);
+      else if (s.t < 1.78) s.lift = 22 + (Math.sin(s.t * 18) > 0 ? 3 : 0);
+      else s.lift = Math.max(0, 22 - Math.round((s.t - 1.78) * 40));
+    } else if (s.type === "leech") {
+      s.lift = 0;
+      s.shake = 0;
+      if (s.t < 0.16) {
+        const u = s.t / 0.16;
+        s.monster.x = s.mx + (s.px - s.mx) * u;
+        s.monster.y = s.py;
+      } else if (s.t < 1.02) {
+        s.monster.x = s.px + s.face * 2;
+        s.monster.y = s.py - 2;
+      } else {
+        s.monster.x = s.px + s.face * 34;
+        s.monster.y = s.py;
+      }
+    }
+  }
+
+  function updateKillScene(dt) {
+    if (!killScene) return;
+    if (!killScene.hold) killScene.t += dt;
+    poseKillScene();
+    const s = killScene;
+    const beat = (at, id) => s.t >= at && s.beat < id;
+    if (s.type === "brute") {
+      if (beat(0.5, 1)) {
+        s.beat = 1;
+        audio.tear();
+        goreSpray(s.px, s.py - 22, 18, 160);
+        decals.push({ kind: "splatter", x: s.px, y: s.py - 18, a: 0.95 });
+        decals.push({ kind: "drip", x: s.px + 4, y: s.py - 40, w: 3, h: 22, a: 0.9 });
+      }
+      if (beat(1.05, 2)) {
+        s.beat = 2;
+        audio.thud();
+        decals.push({ kind: "pool", pool: true, x: s.px - 16, y: s.py - 2, w: 34, h: 5, a: 0.95 });
+        decals.push({ kind: "splatter", x: s.px + 10, y: s.py - 8, a: 0.9 });
+        goreSpray(s.px, s.py - 8, 10, 90);
+      }
+    } else if (s.type === "splitjaw") {
+      if (beat(0.42, 1)) {
+        s.beat = 1;
+        audio.crunch();
+        goreSpray(s.px, s.py - 28, 12, 110);
+      }
+      if (beat(1.05, 2)) {
+        s.beat = 2;
+        audio.chew();
+        audio.crunch();
+        decals.push({ kind: "drip", x: s.mx + s.face * 10, y: s.my - 48, w: 3, h: 18, a: 0.9 });
+        goreSpray(s.px, s.py - 20, 8, 80);
+      }
+      if (beat(1.55, 3)) {
+        s.beat = 3;
+        audio.chew();
+      }
+      if (beat(1.88, 4)) {
+        s.beat = 4;
+        audio.thud();
+        decals.push({ kind: "pool", pool: true, x: s.px - 12, y: s.py - 2, w: 28, h: 5, a: 0.95 });
+        decals.push({ kind: "splatter", x: s.px + 6, y: s.py - 10, a: 0.9 });
+      }
+    } else if (s.type === "leech") {
+      if (beat(0.2, 1)) {
+        s.beat = 1;
+        audio.squelch();
+      }
+      if (beat(0.98, 2)) {
+        s.beat = 2;
+        audio.pop();
+        audio.splatter();
+        goreSpray(s.px, s.py - 24, 22, 180);
+        decals.push({ kind: "pool", pool: true, x: s.px - 18, y: s.py - 2, w: 40, h: 6, a: 0.95 });
+        decals.push({ kind: "splatter", x: s.px - 8, y: s.py - 16, a: 0.95 });
+        decals.push({ kind: "splatter", x: s.px + 12, y: s.py - 22, a: 0.9 });
+        decals.push({ kind: "drip", x: s.px - 22, y: s.py - 46, w: 3, h: 28, a: 0.9 });
+        decals.push({ kind: "drip", x: s.px + 20, y: s.py - 40, w: 3, h: 22, a: 0.85 });
+        decals.push({ kind: "hand", x: s.px + 16, y: s.py - 30, a: 0.8 });
+        const tx = Math.floor(s.px / TILE);
+        for (let dx = -4; dx <= 4; dx++) {
+          const col = tx + dx;
+          if (col < 0 || col >= map.w) continue;
+          const ty = Math.floor((s.py - 20) / TILE);
+          const tile = map.tiles[ty] && map.tiles[ty][col];
+          if (tile === T.WALL || tile === T.PIPE) {
+            decals.push({ kind: "drip", x: col * TILE + 14, y: s.py - 52, w: 3, h: 26, a: 0.9 });
+            decals.push({ kind: "splatter", x: col * TILE + 16, y: s.py - 28, a: 0.88 });
+          }
+        }
+      }
+    }
+    if (decals.length > 220) decals.splice(0, decals.length - 220);
   }
 
   function stageShowcase() {
@@ -1173,7 +1376,7 @@ export function createGame(canvas, audio, getSave, persist) {
     }
   }
 
-  function hurtPlayer(dmg) {
+  function hurtPlayer(dmg, killer) {
     if (showcaseHold > 0) return;
     if (player.hurt > 0.4) return;
     player.hp -= dmg * 0.68;
@@ -1187,7 +1390,7 @@ export function createGame(canvas, audio, getSave, persist) {
     if (dmg >= 24) woundLimb(hit, "bruise", 1);
     audio.hurt();
     syncBodyPanel();
-    if (player.hp <= 0) killPlayer();
+    if (player.hp <= 0) killPlayer(killer);
   }
 
   function solidBox(x, y, hw, h, stepFeet) {
@@ -2433,8 +2636,12 @@ export function createGame(canvas, audio, getSave, persist) {
             m.latchT = 0;
             const limb = Math.random() < 0.5 ? "arms" : "legs";
             woundLimb(limb, "cut", 1);
-            player.hp = Math.max(1, player.hp - 2);
+            player.hp -= 2;
             syncBodyPanel();
+            if (player.hp <= 0) {
+              killPlayer(m);
+              return;
+            }
           }
           if (m.latchAge > 3.6) detachLeech(m, false);
           continue;
@@ -2525,7 +2732,7 @@ export function createGame(canvas, audio, getSave, persist) {
       const reach = m.type === "brute" ? 22 : m.type === "stalker" || m.type === "hound" ? 18 : m.type === "leech" ? 14 : 16;
       if (sameLevel && dist < reach && m.attack <= 0 && m.stagger <= 0 && !m.frozen && !(m.hitch > 0)) {
         m.attack = (m.type === "brute" ? 1.2 : 0.9) * (m.limbHurt > 0 ? 1.7 : 1);
-        hurtPlayer(m.type === "brute" ? 26 : m.type === "stalker" || m.type === "hound" ? 16 : m.type === "fused" ? 18 : 13);
+        hurtPlayer(m.type === "brute" ? 26 : m.type === "stalker" || m.type === "hound" ? 16 : m.type === "fused" ? 18 : 13, m);
         audio.rasp(m.type);
       }
     }
@@ -2730,14 +2937,25 @@ export function createGame(canvas, audio, getSave, persist) {
     for (const seal of map.seals) drawDoor(ctx, seal, map, time);
     ctx.restore();
     for (const d of decals) drawBlood(ctx, d, cam.x, cam.y);
-    for (const c of map.corpses) drawCorpse(ctx, { x: c.x - cam.x, y: c.y - cam.y });
-    for (const p of map.props) drawProp(ctx, { ...p, x: p.x - cam.x, y: p.y - cam.y }, time);
+    const viewW = VIEW_W / zoom;
+    const viewH = VIEW_H / zoom;
+    const seen = (x, y, pad) => x > cam.x - pad && x < cam.x + viewW + pad && y > cam.y - pad && y < cam.y + viewH + pad;
+    for (const c of map.corpses) {
+      if (!seen(c.x, c.y, 40)) continue;
+      drawCorpse(ctx, { x: c.x - cam.x, y: c.y - cam.y });
+    }
+    for (const p of map.props) {
+      if (!seen(p.x, p.y, 56)) continue;
+      drawProp(ctx, { ...p, x: p.x - cam.x, y: p.y - cam.y }, time);
+    }
     for (const p of map.pickups) {
       if (p.taken || p.kind === "crate" || p.kind === "locker" || p.kind === "medcrate" || p.kind === "ammocase" || p.kind === "supply") continue;
+      if (!seen(p.x, p.y, 24)) continue;
       drawPickup(ctx, { ...p, x: p.x - cam.x, y: p.y - cam.y }, time);
     }
     for (const c of casings) drawCasing(ctx, { ...c, x: c.x - cam.x, y: c.y - cam.y });
     for (const m of monsters) {
+      if (killScene && m === killScene.monster) continue;
       if (m.dead && (m.crumple || 0) >= 1) {
         drawCorpse(ctx, { x: m.x - cam.x, y: floorYAt(m.x, m.y) - cam.y });
         continue;
@@ -2748,7 +2966,10 @@ export function createGame(canvas, audio, getSave, persist) {
       ctx.fillStyle = p.color;
       ctx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), p.size, p.size);
     }
-    const grip = drawPlayer(ctx, { ...player, limp: !!player.limp, x: player.x - cam.x, y: player.y - cam.y }, save(), time);
+    let grip = null;
+    if (!killScene) {
+      grip = drawPlayer(ctx, { ...player, limp: !!player.limp, x: player.x - cam.x, y: player.y - cam.y }, save(), time);
+    }
     if (player.mantleT > 0 && (player.mantle || 0) > 0.08 && (player.mantle || 0) < 0.94) {
       // Keep the crate behind the climber so the reaching hands and the knee on the lip stay visible.
       if (player.climbLedge && player.climbBox && mapLayer) {
@@ -3540,6 +3761,13 @@ export function createGame(canvas, audio, getSave, persist) {
     ctx.restore();
     if (map.outdoor) drawPlanetHaze();
     drawLighting();
+    if (killScene) {
+      ctx.save();
+      ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      drawKillScene(ctx, killSceneView());
+      ctx.restore();
+    }
     drawCrosshair();
     if (settings().fps) drawText(ctx, "FPS " + Math.round(fps), 8, VIEW_H - 14, "#c8d0c4");
     if (player.hp < player.maxHp * 0.45 || player.hurt > 0) {
@@ -3604,12 +3832,18 @@ export function createGame(canvas, audio, getSave, persist) {
       }
       if (crashT <= 0) finishCrash();
     } else if (mode === "dying") {
-      player.crumple = Math.min(1, (player.crumple || 0) + dt * 1.5);
-      player.lean = (player.lean || 0) + player.face * dt * 1.8;
-      player.vx *= Math.max(0, 1 - dt * 3);
-      dying -= dt;
+      time += dt;
+      if (killScene) {
+        updateKillScene(dt);
+        dying -= dt;
+      } else {
+        player.crumple = Math.min(1, (player.crumple || 0) + dt * 1.5);
+        player.lean = (player.lean || 0) + player.face * dt * 1.8;
+        player.vx *= Math.max(0, 1 - dt * 3);
+        dying -= dt;
+      }
       updateFx(dt);
-      if (dying <= 0) {
+      if (dying <= 0 && !(killScene && killScene.hold)) {
         mode = "dead";
         document.getElementById("screen-dead").classList.remove("hidden");
       }
@@ -4077,6 +4311,45 @@ export function createGame(canvas, audio, getSave, persist) {
       ui.hud.classList.add("hidden");
       document.getElementById("btn-pause").classList.add("hidden");
       document.getElementById("touch").classList.add("hidden");
+    },
+    stageKill(type, at) {
+      const deck = type === "brute" ? 3 : 1;
+      startDeck(deck, false);
+      fullLight = false;
+      player.lamp = true;
+      monsters = monsters.filter((m) => m.type === type).slice(0, 1);
+      let killer = monsters[0];
+      const floor = floorYAt(player.x + 48, player.y);
+      player.y = floor;
+      player.x = Math.max(140, player.x + 80);
+      player.y = floorYAt(player.x, player.y);
+      player.face = 1;
+      player.aim = 0.02;
+      if (!killer) {
+        killer = {
+          type, x: player.x + 34, y: floor, ceil: false, id: 1,
+          hp: monsterHp(type), maxHp: monsterHp(type), face: -1, walk: 0.4, state: "chase", dead: false,
+          stagger: 0, bleed: 0, attack: 0, frozen: false, eyesLit: true, seenBeam: true, hitch: 0, pool: 0, crumple: 0, limbHurt: 0,
+          latched: false,
+        };
+        monsters = [killer];
+      }
+      killer.x = player.x + (type === "brute" ? 46 : type === "leech" ? 10 : 34);
+      killer.y = floor;
+      killer.face = -1;
+      killer.ceil = false;
+      killer.dead = false;
+      beginKillScene(killer);
+      killScene.t = at == null ? 0.4 : at;
+      killScene.hold = true;
+      updateKillScene(0);
+      camFocusX = (killScene.px + killScene.monster.x) * 0.5;
+      closeup = 2;
+      showcaseHold = 40;
+      ui.hud.classList.add("hidden");
+      document.getElementById("btn-pause").classList.add("hidden");
+      document.getElementById("touch").classList.add("hidden");
+      ui.toast.classList.add("hidden");
     },
     poseAim(angle) {
       if (!player) return;

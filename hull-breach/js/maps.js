@@ -276,7 +276,6 @@ function parseDeck(def) {
       props.push({ kind, x: x * TILE + 16, y: floor * TILE });
     }
   }
-
   const built = {
     ...def,
     w,
@@ -296,6 +295,7 @@ function parseDeck(def) {
     growths: [],
   };
   clearApproaches(built);
+  dressWreckage(built);
   built.growths = scatterGrowths(built);
   return built;
 }
@@ -406,6 +406,179 @@ function scatterGrowths(map) {
     }
   }
   return growths;
+}
+
+function scrapBlocked(map, x, y, spots) {
+  if (Math.abs(x - map.spawn.x) < 56 && Math.abs(y - map.spawn.y) < 36) return true;
+  if (map.outdoor && Math.abs(x - (7 * TILE + 16)) < 52 && Math.abs(y - map.spawn.y) < 40) return true;
+  if (spots && !map.outdoor && inApproach(spots, x, y)) return true;
+  for (const seal of map.seals || []) {
+    const bot = Math.max(...seal.tiles.map((t) => t.ty));
+    const sy = bot * TILE + TILE;
+    if (Math.abs(x - (seal.tx * TILE + 16)) < 84 && Math.abs(y - sy) < 58) return true;
+  }
+  const pod = (map.props || []).find((p) => p.kind === "pod");
+  if (pod && Math.abs(x - pod.x) < 78 && Math.abs(y - pod.y) < 48) return true;
+  const tx = Math.max(0, Math.min(map.w - 1, Math.floor(x / TILE)));
+  const ty = Math.max(0, Math.min(map.h - 1, Math.floor((y - 6) / TILE)));
+  for (let yy = Math.max(0, ty - 3); yy <= Math.min(map.h - 1, ty + 3); yy++) {
+    for (let xx = Math.max(0, tx - 3); xx <= Math.min(map.w - 1, tx + 3); xx++) {
+      const tile = map.tiles[yy][xx];
+      if (tile === T.DOOR || tile === T.LOCKED) {
+        if (Math.abs(x - (xx * TILE + 16)) < 70) return true;
+      }
+      if (tile === T.EXIT && Math.abs(x - (xx * TILE + 16)) < 72 && Math.abs(y - (yy + 1) * TILE) < 50) return true;
+      if (tile === T.LADDER && Math.abs(x - (xx * TILE + 16)) < 44 && Math.abs(y - (yy + 1) * TILE) < 56) return true;
+      if (!map.outdoor && isStairTile(tile) && Math.abs(x - (xx * TILE + 16)) < 56 && Math.abs(y - (yy + 1) * TILE) < 84) return true;
+      if (map.outdoor && isStairTile(tile)) {
+        const end = !isStairTile(tileAt(map, xx - 1, yy)) || !isStairTile(tileAt(map, xx + 1, yy));
+        if (end && Math.abs(x - (xx * TILE + 16)) < 22 && Math.abs(y - (yy + 1) * TILE) < 28) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function ceilingBottom(map, tx, floorTy) {
+  let ty = floorTy - 1;
+  while (ty > 0 && (map.tiles[ty][tx] === T.AIR || map.tiles[ty][tx] === T.VENT || map.tiles[ty][tx] === T.LADDER)) ty--;
+  return (ty + 1) * TILE;
+}
+
+function dressWreckage(map) {
+  const kinds = ["scrapmetal", "pipebit", "hullbit", "cratebit", "wirecoil", "debris", "panel"];
+  const spots = approachSpots(map);
+  const blocked = (x, y) => scrapBlocked(map, x, y, spots);
+  const occupied = (x, y, gap) => map.props.some((p) => Math.abs(p.x - x) < gap && Math.abs(p.y - y) < 10);
+  for (let y = 1; y < map.h - 1; y++) {
+    for (let x = 1; x < map.w - 1; x++) {
+      if (map.tiles[y][x] !== T.AIR || map.tiles[y + 1][x] !== T.FLOOR) continue;
+      const n = (x * 37 + y * 91 + map.id * 53) & 255;
+      const stand = (y + 1) * TILE;
+      const cx = x * TILE + 6 + (n % 18);
+      if (blocked(cx, stand)) continue;
+      const wallL = map.tiles[y][x - 1] === T.WALL || map.tiles[y][x - 1] === T.PIPE;
+      const wallR = map.tiles[y][x + 1] === T.WALL || map.tiles[y][x + 1] === T.PIPE;
+      const runEnd = map.tiles[y + 1][x - 1] !== T.FLOOR || map.tiles[y + 1][x + 1] !== T.FLOOR;
+      // Most floor tiles get a piece. Gaps and offsets keep the piles from lining up.
+      const sparse = map.outdoor ? n % 6 === 0 : n % 7 === 2;
+      if (!sparse && !occupied(cx, stand, 14)) {
+        map.props.push({
+          kind: kinds[(n + x + y) % kinds.length],
+          x: cx,
+          y: stand,
+          variant: (n >> 2) % 4,
+          face: (n & 2) ? 1 : -1,
+        });
+      }
+      if ((n % 3 === 0 || runEnd || wallL || wallR) && !occupied(cx + 11, stand, 12)) {
+        const extraX = cx + ((n & 1) ? 12 : -11);
+        if (!blocked(extraX, stand)) {
+          map.props.push({
+            kind: kinds[(n >> 3) % kinds.length],
+            x: extraX,
+            y: stand,
+            variant: (n >> 4) % 4,
+            face: (n & 4) ? 1 : -1,
+          });
+        }
+      }
+      if (wallL || wallR || runEnd) {
+        const wx = wallL || map.tiles[y + 1][x - 1] !== T.FLOOR ? x * TILE + 8 : (x + 1) * TILE - 8;
+        if (!blocked(wx, stand) && !occupied(wx, stand, 10)) {
+          map.props.push({
+            kind: n % 2 ? "hullbit" : "cratebit",
+            x: wx,
+            y: stand,
+            variant: n % 4,
+            face: wallL || map.tiles[y + 1][x - 1] !== T.FLOOR ? 1 : -1,
+          });
+        }
+      }
+      if (!map.outdoor && ((n * 3 + x) % 11 === 0 || (wallL || wallR) && n % 6 === 1)) {
+        const hangX = x * TILE + 5 + (n % 20);
+        const ceil = ceilingBottom(map, x, y + 1);
+        const hangY = ceil + 18 + (n % 9);
+        if (stand - ceil > 46 && !blocked(hangX, stand) && !blocked(hangX, hangY)) {
+          map.props.push({
+            kind: "wallscrap",
+            x: hangX,
+            y: hangY,
+            face: (n & 1) ? 1 : -1,
+            variant: (n >> 1) % 5,
+          });
+        }
+      }
+      if (n % (map.outdoor ? 2 : 4) === 1) {
+        const px = x * TILE + 10 + (n % 12);
+        const py = stand - 12;
+        if (!blocked(px, stand) && !map.pickups.some((p) => Math.abs(p.x - px) < 16 && Math.abs(p.y - py) < 12)) {
+          map.pickups.push({ kind: "scrap", x: px, y: py, taken: false, amount: 8 + (n % 12) });
+        }
+      }
+    }
+  }
+  if (map.outdoor) {
+    for (let y = 1; y < map.h - 1; y++) {
+      for (let x = 2; x < map.w - 2; x++) {
+        const tile = map.tiles[y][x];
+        if (!isStairTile(tile)) continue;
+        const n = (x * 53 + y * 17 + map.id * 29) & 255;
+        if (n % 4 === 0) continue;
+        const stand = stairSurfaceY(tile, x, y, x * TILE + 16);
+        const cx = x * TILE + 8 + (n % 14);
+        if (blocked(cx, stand) || occupied(cx, stand, 16)) continue;
+        map.props.push({
+          kind: kinds[(n + x) % kinds.length],
+          x: cx,
+          y: stand,
+          variant: (n >> 2) % 4,
+          face: (n & 2) ? 1 : -1,
+        });
+        if (n % 4 === 1) {
+          const px = cx + ((n & 1) ? 10 : -9);
+          if (!blocked(px, stand) && !map.pickups.some((p) => Math.abs(p.x - px) < 16 && Math.abs(p.y - (stand - 12)) < 12)) {
+            map.pickups.push({ kind: "scrap", x: px, y: stand - 12, taken: false, amount: 9 + (n % 10) });
+          }
+        }
+      }
+    }
+  }
+  if (map.outdoor) {
+    const wreck = map.props.find((p) => p.kind === "wreck");
+    if (wreck) {
+      const bits = [
+        ["hullbit", -108, 1], ["pipebit", -73, 2], ["cratebit", -41, 0], ["scrapmetal", -11, 3],
+        ["panel", 19, 1], ["wirecoil", 47, 2], ["hullbit", 86, 0], ["pipebit", 121, 3],
+        ["cratebit", 149, 1], ["scrapmetal", 178, 2], ["debris", -136, 0], ["panel", 207, 3],
+        ["wirecoil", -161, 2], ["hullbit", 6, 0], ["pipebit", 63, 1], ["cratebit", 101, 3],
+        ["scrapmetal", 164, 0], ["panel", -58, 2], ["debris", 226, 1], ["hullbit", 248, 3],
+        ["wirecoil", -27, 1], ["cratebit", 132, 2], ["pipebit", -89, 0], ["scrapmetal", 34, 3],
+      ];
+      for (const [kind, dx, variant] of bits) {
+        const x = wreck.x + dx;
+        const tx = Math.max(0, Math.min(map.w - 1, Math.floor(x / TILE)));
+        let stand = wreck.y;
+        for (let ty = 0; ty < map.h; ty++) {
+          if (map.tiles[ty][tx] === T.FLOOR) { stand = ty * TILE; break; }
+          if (isStairTile(map.tiles[ty][tx])) { stand = stairSurfaceY(map.tiles[ty][tx], tx, ty, x); break; }
+        }
+        if (blocked(x, stand)) continue;
+        map.props.push({ kind, x, y: stand, variant, face: dx < 0 ? -1 : 1 });
+      }
+      for (const [dx, amount] of [[-58, 14], [46, 11], [124, 16], [188, 12], [-110, 10], [78, 13], [220, 15]]) {
+        const x = wreck.x + dx;
+        const tx = Math.max(0, Math.min(map.w - 1, Math.floor(x / TILE)));
+        let stand = wreck.y;
+        for (let ty = 0; ty < map.h; ty++) {
+          if (map.tiles[ty][tx] === T.FLOOR) { stand = ty * TILE; break; }
+          if (isStairTile(map.tiles[ty][tx])) { stand = stairSurfaceY(map.tiles[ty][tx], tx, ty, x); break; }
+        }
+        if (blocked(x, stand)) continue;
+        map.pickups.push({ kind: "scrap", x, y: stand - 12, taken: false, amount });
+      }
+    }
+  }
 }
 
 function scatterDressing(def, tiles, props, w, h, doors, seals) {

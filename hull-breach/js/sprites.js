@@ -1211,7 +1211,7 @@ function drawMeatPerson(ctx, m, time, spec) {
   const breath = Math.floor(time * 2.2 + (m.id || 0)) & 1;
   const drip = Math.floor(time * 5 + (m.id || 0)) % 3;
   const twitch = (Math.floor(time * 7 + (m.id || 0) * 2) % 5) === 0 ? 1 : 0;
-  const jaw = Math.floor(time * 3 + (m.id || 0)) & 1;
+  const jaw = m.jawOpen != null ? m.jawOpen : (Math.floor(time * 3 + (m.id || 0)) & 1);
   const key = [spec.key, frame, breath, drip, twitch, jaw, m.ceil ? 1 : 0, m.awake ? 1 : 0, m.latched ? 1 : 0, Math.round((m.crumple || 0) * 4)].join(":");
   if (cachedMonster(ctx, m, key)) return;
 
@@ -1311,10 +1311,23 @@ function drawMeatPerson(ctx, m, time, spec) {
   put(buf, Math.round(headX + 2), mouthY, bone[3]);
   put(buf, Math.round(headX + 4), mouthY + 1, raw[3]);
   if (spec.splitJaw) {
-    box(buf, Math.round(headX - 1), mouthY, 3, 8 + jaw * 2, "#120606");
-    box(buf, Math.round(headX + 4), mouthY + 1, 3, 7 + jaw, "#120606");
+    const wide = m.jawOpen != null;
+    const split = wide ? 14 + jaw * 2 : 8 + jaw * 2;
+    const gape = wide ? 6 + jaw : 0;
+    box(buf, Math.round(headX - 3), mouthY - gape, 5, split, "#120606");
+    box(buf, Math.round(headX + 4), mouthY + 1, 5, split - 1, "#120606");
+    box(buf, Math.round(headX - 2), mouthY + 2, 10, 3, raw[2]);
     put(buf, Math.round(headX), mouthY + 3, bone[3]);
-    put(buf, Math.round(headX + 6), mouthY + 4, bone[2]);
+    put(buf, Math.round(headX + 7), mouthY + 4, bone[2]);
+    if (wide) {
+      box(buf, Math.round(headX - 6), mouthY - gape - 5, 8, 5, flesh[2]);
+      box(buf, Math.round(headX - 5), mouthY - gape - 4, 6, 2, flesh[3]);
+      box(buf, Math.round(headX + 5), mouthY + split - 1, 8, 5, flesh[2]);
+      box(buf, Math.round(headX + 6), mouthY + split, 6, 2, raw[3]);
+      put(buf, Math.round(headX - 4), mouthY - gape - 1, bone[3]);
+      put(buf, Math.round(headX + 10), mouthY + split + 1, bone[2]);
+      box(buf, Math.round(headX - 1), mouthY - gape + 2, 8, Math.max(4, split - 4), "#1a0608");
+    }
   }
   pulpBurst(buf, headX - 3, headY + 2, raw, seed + 22, spec.headBurst || 3);
   dripAt(buf, headX + 1, mouthY + 3, drip, raw[3], raw[1]);
@@ -1756,6 +1769,10 @@ export function drawProp(ctx, prop, time) {
     ctx.drawImage(canvas, x - 12, y - 31);
     return;
   }
+  if (prop.kind === "scrapmetal" || prop.kind === "pipebit" || prop.kind === "hullbit" || prop.kind === "cratebit" || prop.kind === "wirecoil" || prop.kind === "wallscrap") {
+    drawScrapProp(ctx, prop, x, y);
+    return;
+  }
   if (prop.kind === "debris") {
     const canvas = propCanvas(() => {
       const buf = makeBuf(24, 15);
@@ -2077,6 +2094,488 @@ export function drawSuitIcon(canvas, suitId, visorId) {
     hp: 100, maxHp: 100, recoil: 0, gun: "carbine", lamp: true, crouch: false,
   }, { suit: suitId, visor: visorId }, 0.2);
   g.restore();
+}
+
+const scrapSprites = new Map();
+
+function drawScrapProp(ctx, prop, x, y) {
+  const v = prop.variant || 0;
+  const face = prop.face || 1;
+  const key = prop.kind + ":" + v + ":" + face;
+  let canvas = scrapSprites.get(key);
+  if (!canvas) {
+    canvas = document.createElement("canvas");
+    canvas.width = 64;
+    canvas.height = 52;
+    const g = canvas.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    paintScrapProp(g, { kind: prop.kind, variant: v, face }, 32, 44);
+    scrapSprites.set(key, canvas);
+  }
+  ctx.drawImage(canvas, Math.round(x) - 32, Math.round(y) - 44);
+}
+
+function paintScrapProp(ctx, prop, x, y) {
+  const v = prop.variant || 0;
+  const face = prop.face || 1;
+  if (prop.kind === "scrapmetal") {
+    const w = 14 + (v % 3) * 3;
+    rect(ctx, x - w, y - 6 - (v & 1), w * 2, 6 + (v & 1), "#1a242c");
+    rect(ctx, x - w + 1, y - 5 - (v & 1), w * 2 - 2, 2, v % 2 ? "#b7c2cc" : "#84919c");
+    rect(ctx, x - 4, y - 10, 9, 4, "#9aa6b0");
+    rect(ctx, x + face * 6, y - 4, 5, 3, "#3a444e");
+    rect(ctx, x - w + 2, y - 2, 4, 1, "#e0e6ea");
+    rect(ctx, x + 2, y - 8, 2, 2, "#6a4030");
+    if (v === 2) rect(ctx, x - 8, y - 14, 4, 9, "#5a6570");
+    if (v === 3) rect(ctx, x + 1, y - 12, 10, 4, "#6a7680");
+    return;
+  }
+  if (prop.kind === "pipebit") {
+    const len = 22 + v * 3;
+    rect(ctx, x - len / 2, y - 8, len, 7, "#1a242c");
+    rect(ctx, x - len / 2 + 1, y - 7, len - 2, 3, "#a8b4be");
+    rect(ctx, x - len / 2, y - 8, 4, 7, "#d5dde2");
+    rect(ctx, x + len / 2 - 4, y - 8, 4, 7, "#3a444e");
+    rect(ctx, x - len / 2 + 6, y - 6, 2, 2, "#5a4030");
+    if (v & 1) rect(ctx, x - 3, y - 13, 5, 6, "#6a7680");
+    if (v === 3) rect(ctx, x + face * 4, y - 12, 8, 3, "#4a5560");
+    return;
+  }
+  if (prop.kind === "hullbit") {
+    rect(ctx, x - 12, y - 16, 22, 15, "#1a242c");
+    rect(ctx, x - 11, y - 15, 20, 3, "#9aa6b0");
+    rect(ctx, x - 10, y - 11, 8, 1, "#2a343c");
+    rect(ctx, x + 1, y - 10, 6, 5, "#0c1014");
+    rect(ctx, x - 6, y - 6, 5, 3, "#6a4030");
+    rect(ctx, x - 9, y - 14, 2, 2, "#e0e6ea");
+    rect(ctx, x + 6, y - 18, 4, 10, "#4a5560");
+    if (v & 1) rect(ctx, x - 14, y - 8, 4, 7, "#3a444e");
+    if (v === 2) rect(ctx, x + 2, y - 4, 7, 2, "#6a4030");
+    return;
+  }
+  if (prop.kind === "cratebit") {
+    rect(ctx, x - 13, y - 12, 24, 11, "#241810");
+    rect(ctx, x - 12, y - 11, 22, 9, "#7a543c");
+    rect(ctx, x - 12, y - 11, 22, 2, "#c49262");
+    rect(ctx, x - 5, y - 16, 12, 5, "#3a271f");
+    rect(ctx, x + 4, y - 7, 6, 4, "#1c120e");
+    rect(ctx, x - 9, y - 5, 4, 2, "#9aa6b0");
+    rect(ctx, x - 2, y - 9, 8, 1, "#5a3d2e");
+    if (v & 1) rect(ctx, x + 8, y - 10, 5, 8, "#5a3d2e");
+    if (v === 2) rect(ctx, x - 14, y - 6, 4, 5, "#6a4a38");
+    return;
+  }
+  if (prop.kind === "wirecoil") {
+    rect(ctx, x - 12, y - 5, 24, 4, "#1a1410");
+    rect(ctx, x - 10, y - 8, 18, 3, "#5a4030");
+    rect(ctx, x - 6, y - 11, 11, 3, "#6a5040");
+    rect(ctx, x + 2, y - 6, 10, 1, "#2a221c");
+    rect(ctx, x - 11, y - 2, 5, 1, "#8a6848");
+    rect(ctx, x + face * 8, y - 9, 2, 7, "#3a3028");
+    if (v & 1) rect(ctx, x + 7, y - 14, 2, 10, "#4a382c");
+    if (v === 3) rect(ctx, x - 8, y - 13, 7, 2, "#3a3028");
+    return;
+  }
+  // Hanging cable, torn plate, or a snapped pipe under the ceiling.
+  const wx = x;
+  if (v === 0 || v === 3) {
+    rect(ctx, wx - 3, y - 28, 5, 26, "#1c242c");
+    rect(ctx, wx - 2, y - 28, 2, 26, "#7a8792");
+    rect(ctx, wx - 4, y - 20, 8, 3, "#3a444e");
+    rect(ctx, wx + face * 3, y - 14, 6, 2, "#2a343c");
+    rect(ctx, wx - 1, y - 4, 3, 3, "#5a4030");
+  } else if (v === 1) {
+    rect(ctx, wx - 8, y - 24, 16, 18, "#161c22");
+    rect(ctx, wx - 7, y - 23, 14, 3, "#6a7680");
+    rect(ctx, wx - 4, y - 17, 6, 1, "#2a343c");
+    rect(ctx, wx + 1, y - 13, 4, 5, "#0a0d10");
+    rect(ctx, wx - 5, y - 9, 3, 2, "#6a4030");
+    rect(ctx, wx + 4, y - 26, 2, 4, "#4a5560");
+  } else if (v === 2) {
+    rect(ctx, wx, y - 32, 2, 28, "#1a1410");
+    rect(ctx, wx + 1, y - 32, 1, 28, "#5a4030");
+    rect(ctx, wx - 4, y - 18, 9, 2, "#2a221c");
+    rect(ctx, wx + face * 3, y - 12, 1, 10, "#6a5040");
+    rect(ctx, wx - 2, y - 6, 5, 2, "#3a3028");
+  } else {
+    rect(ctx, wx - 6, y - 16, 12, 10, "#2a1c16");
+    rect(ctx, wx - 5, y - 15, 10, 2, "#8a6248");
+    rect(ctx, wx - 2, y - 11, 4, 4, "#1c120e");
+    rect(ctx, wx + face * 4, y - 22, 2, 8, "#4a5560");
+    rect(ctx, wx - 4, y - 20, 7, 2, "#3a444e");
+  }
+}
+
+function killPx(ctx, x, y, w, h, c) {
+  let px = Math.round(x);
+  let py = Math.round(y);
+  let pw = Math.round(w);
+  let ph = Math.round(h);
+  if (pw < 0) { px += pw; pw = -pw; }
+  if (ph < 0) { py += ph; ph = -ph; }
+  rect(ctx, px, py, pw, ph, c);
+}
+
+let killStamp = null;
+function stampPlayer(p, cosmetics, time) {
+  if (!killStamp) {
+    killStamp = document.createElement("canvas");
+    killStamp.width = 128;
+    killStamp.height = 112;
+  }
+  const g = killStamp.getContext("2d");
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, killStamp.width, killStamp.height);
+  g.imageSmoothingEnabled = false;
+  const ox = 56;
+  const oy = 96;
+  drawPlayer(g, {
+    ...p,
+    x: ox,
+    y: oy,
+    moving: false,
+    crouch: false,
+    crumple: 0,
+    lamp: true,
+  }, cosmetics || { suit: "grey", visor: "amber" }, time || 0);
+  return { canvas: killStamp, ox, oy };
+}
+
+function blitStamp(ctx, stamp, x, y) {
+  const dx = Math.round(x) - stamp.ox;
+  const dy = Math.round(y) - stamp.oy;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(stamp.canvas, dx, dy);
+}
+
+function blitRows(ctx, stamp, x, y, y0, y1) {
+  const top = Math.max(0, y0 | 0);
+  const bot = Math.min(stamp.canvas.height, y1 | 0);
+  if (bot <= top) return;
+  const dx = Math.round(x) - stamp.ox;
+  const dy = Math.round(y) - stamp.oy;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(stamp.canvas, 0, top, stamp.canvas.width, bot - top, dx, dy + top, stamp.canvas.width, bot - top);
+}
+
+function goreBits(ctx, x, y, n, seed) {
+  for (let i = 0; i < n; i++) {
+    const h = (seed * 17 + i * 29) & 255;
+    const gx = x + ((h % 21) - 10);
+    const gy = y + (((h >> 3) % 13) - 6);
+    killPx(ctx, gx, gy, 1 + (h & 1), 1 + ((h >> 2) & 1), i % 3 ? "#a0242c" : "#5a1014");
+  }
+}
+
+function drawGutCord(ctx, x0, y0, x1, y1) {
+  const steps = 8;
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    const x = Math.round(x0 + (x1 - x0) * u);
+    const y = Math.round(y0 + (y1 - y0) * u + Math.sin(u * 7) * 3);
+    killPx(ctx, x, y, 3, 2, i % 2 ? "#b02834" : "#6a1418");
+    if (i === 2 || i === 5) killPx(ctx, x + 1, y - 2, 2, 5, "#e6dcc4");
+  }
+}
+
+function drawSpine(ctx, x, y0, y1) {
+  const top = Math.min(y0, y1);
+  const bot = Math.max(y0, y1);
+  for (let y = top; y <= bot; y += 3) {
+    killPx(ctx, x, y, 3, 2, "#efe6d2");
+    killPx(ctx, x + 1, y + 1, 1, 1, "#c8bba4");
+  }
+}
+
+export function drawKillScene(ctx, scene) {
+  const t = scene.t || 0;
+  const px = Math.round(scene.px);
+  const py = Math.round(scene.py);
+  const mx = Math.round(scene.mx);
+  const my = Math.round(scene.my);
+  const face = scene.face || 1;
+  ctx.imageSmoothingEnabled = false;
+  const stamp = scene.player ? stampPlayer(scene.player, scene.cosmetics, scene.time) : null;
+  if (scene.type === "brute") drawBruteKill(ctx, scene, t, px, py, mx, my, face, stamp);
+  else if (scene.type === "splitjaw") drawJawKill(ctx, scene, t, px, py, mx, my, face, stamp);
+  else if (scene.type === "leech") drawLeechKill(ctx, scene, t, px, py, mx, my, face, stamp);
+}
+
+function drawMeatArm(ctx, x0, y0, x1, y1, thick) {
+  for (let i = 0; i < 12; i++) {
+    const u = i / 11;
+    const ax = Math.round(x0 + (x1 - x0) * u);
+    const ay = Math.round(y0 + (y1 - y0) * u);
+    const r = Math.max(4, thick - (i > 8 ? 1 : 0));
+    killPx(ctx, ax - r, ay - r + 1, r * 2, r * 2 - 1, i > 8 ? "#962028" : "#6e3c2c");
+    killPx(ctx, ax - r + 1, ay - r + 2, Math.max(2, r - 1), 2, "#8e5038");
+    if (i % 3 === 0) killPx(ctx, ax, ay, 2, 2, "#c43430");
+  }
+}
+
+function drawBruteKill(ctx, scene, t, px, py, mx, my, face, stamp) {
+  const grab = Math.min(1, t / 0.32);
+  const tear = t < 0.38 ? 0 : Math.min(1, (t - 0.38) / 0.42);
+  const drop = t < 1.02 ? 0 : Math.min(1, (t - 1.02) / 0.28);
+  const twitch = t > 1.32 ? (Math.sin(t * 28) > 0 ? 1 : -1) : 0;
+  if (scene.killer) drawMonster(ctx, scene.killer, scene.time || 0);
+  if (!stamp) return;
+  const waist = stamp.oy - 30;
+  const shoulderX = mx + face * 16;
+  const shoulderY = my - 70;
+  if (tear < 0.04) {
+    const lift = Math.round(grab * 6);
+    const yank = Math.round(grab * 3);
+    blitStamp(ctx, stamp, px - face * yank, py - lift);
+    const handX = Math.round(px - face * yank);
+    const handY = py - 30 - lift;
+    drawMeatArm(ctx, shoulderX, shoulderY, handX, handY, 7);
+    killPx(ctx, handX - 8, handY - 6, 16, 11, "#962028");
+    killPx(ctx, handX - 5, handY - 3, 10, 6, "#c43430");
+    killPx(ctx, handX - 9, handY + 3, 5, 6, "#6e3c2c");
+    killPx(ctx, handX + 5, handY + 3, 5, 6, "#6e3c2c");
+    killPx(ctx, handX - 2, handY + 1, 4, 2, "#4a1014");
+    return;
+  }
+  const sep = Math.round(14 + tear * 42);
+  const fallen = drop > 0.55;
+  const pal = suitOf(scene.cosmetics && scene.cosmetics.suit);
+  const legX = fallen ? px + face * 6 : px - face * Math.round(8 + tear * 12);
+  const torsoX = fallen ? px + face * 58 : px + face * sep;
+  const torsoY = py - Math.round((1 - drop) * (18 + tear * 10));
+  if (fallen) {
+    drawFallenLegs(ctx, legX, py, -face, pal, twitch);
+    drawFallenTorso(ctx, torsoX, py, -face, pal, -twitch);
+    drawGutCord(ctx, legX - face * 8, py - 8, torsoX - face * 22, py - 9);
+    goreBits(ctx, Math.round((legX + torsoX) / 2), py - 10, 16, 5);
+    killPx(ctx, Math.min(legX, torsoX) - 30, py - 4, Math.abs(torsoX - legX) + 62, 4, "#4a1014");
+    killPx(ctx, px - 16, py - 6, 32, 2, "#8a1820");
+  } else {
+    blitRows(ctx, stamp, legX, py, waist - 1, stamp.oy + 2);
+    blitRows(ctx, stamp, torsoX, torsoY, 2, waist + 2);
+    killPx(ctx, legX - 9, py - 32, 18, 6, "#6a1010");
+    killPx(ctx, legX - 4, py - 30, 7, 3, "#c43430");
+    killPx(ctx, legX + 3, py - 31, 3, 5, "#efe6d2");
+    killPx(ctx, torsoX - 9, torsoY - 31, 18, 6, "#6a1010");
+    killPx(ctx, torsoX - 3, torsoY - 29, 8, 3, "#a03038");
+    killPx(ctx, torsoX - 6, torsoY - 27, 4, 3, "#4a0c10");
+    drawGutCord(ctx, legX + face * 3, py - 29, torsoX - face * 3, torsoY - 28);
+    drawSpine(ctx, Math.round((legX + torsoX) / 2), Math.min(py - 32, torsoY - 31) - 4, Math.max(py - 32, torsoY - 31) + 10);
+    goreBits(ctx, Math.round((legX + torsoX) / 2), Math.round((py - 32 + torsoY - 31) / 2), 18, 3);
+  }
+  const handX = fallen ? mx - face * 8 : torsoX - face * 2;
+  const handY = fallen ? my - 42 : torsoY - 28;
+  drawMeatArm(ctx, shoulderX, shoulderY, handX, handY, 7);
+  if (!fallen) {
+    killPx(ctx, handX - 8, handY - 6, 16, 10, "#c43430");
+    killPx(ctx, handX - 4, handY - 2, 8, 4, "#962028");
+  }
+  if (tear > 0.15) {
+    goreBits(ctx, px, py - 30, 16, 5);
+    killPx(ctx, px - 3, py - 52, 3, 22, "#a0242c");
+    killPx(ctx, px + 7, py - 40, 2, 16, "#6a1010");
+    killPx(ctx, px - 12, py - 24, 4, 3, "#c43430");
+    killPx(ctx, px + 10, py - 18, 3, 3, "#8a1820");
+  }
+}
+
+function drawOpenJaw(ctx, hx, hy, face, open, wide) {
+  const gape = Math.round((wide ? 6 : 3) + open * (wide ? 16 : 11));
+  const jawW = wide ? 36 : 30;
+  const left = face > 0 ? Math.round(hx) - 8 : Math.round(hx) - jawW + 8;
+  const top = Math.round(hy);
+  killPx(ctx, left, top - gape - 8, jawW, 8, "#6a4030");
+  killPx(ctx, left + 1, top - gape - 7, jawW - 3, 2, "#c4b49a");
+  killPx(ctx, left + 2, top - gape - 5, jawW - 6, 2, "#8a5840");
+  killPx(ctx, left, top + gape, jawW, 8, "#5a3428");
+  killPx(ctx, left + 2, top + gape + 4, jawW - 5, 2, "#8a2428");
+  killPx(ctx, left + 3, top - gape, jawW - 6, gape * 2, "#140606");
+  killPx(ctx, left + 5, top - gape, 3, 5, "#efe6d0");
+  killPx(ctx, left + 13, top - gape + 1, 2, 5, "#d8cbb4");
+  killPx(ctx, left + 21, top - gape, 3, 4, "#efe6d0");
+  killPx(ctx, left + jawW - 8, top - gape + 1, 3, 5, "#d8cbb4");
+  killPx(ctx, left + 6, top + gape - 4, 3, 5, "#efe6d0");
+  killPx(ctx, left + 15, top + gape - 3, 2, 4, "#d8cbb4");
+  killPx(ctx, left + 23, top + gape - 4, 3, 5, "#efe6d0");
+  killPx(ctx, left + jawW - 9, top + gape - 3, 3, 4, "#d8cbb4");
+  killPx(ctx, left + 12, top - 1, 10, 3, "#6a1010");
+  killPx(ctx, left + 14, top + 1, 6, 2, "#c43430");
+}
+
+function drawJawKill(ctx, scene, t, px, py, mx, my, face, stamp) {
+  const open = Math.min(1, t / 0.22);
+  const shake = t > 0.62 && t < 1.78 ? (Math.sin(t * 36) > 0 ? 3 : -3) : 0;
+  const lift = Math.round(scene.lift || 0);
+  const engulf = t >= 0.52 && t < 1.78;
+  const dropped = t >= 1.78;
+  const jawX = engulf ? px + shake : dropped ? mx + face * 4 : mx + face * 10;
+  const jawY = engulf ? py - 42 - lift : my - 60;
+  if (stamp && !engulf && !dropped) blitStamp(ctx, stamp, px, py);
+  if (scene.killer) drawMonster(ctx, { ...scene.killer, jawOpen: 4 }, scene.time || 0);
+  drawOpenJaw(ctx, jawX, jawY, face, open, engulf || open > 0.7);
+  if (stamp && engulf) {
+    const legY = py - lift;
+    blitRows(ctx, stamp, px + shake, legY, stamp.oy - 34, stamp.oy + 2);
+    killPx(ctx, px + shake - 10, legY - 36, 20, 6, "#6a1010");
+    killPx(ctx, px + shake - 3, legY - 34, 7, 3, "#c43430");
+    killPx(ctx, px + shake + 4, legY - 33, 3, 5, "#efe6d2");
+    killPx(ctx, px + shake - 8, jawY + 10, 16, 5, "#7d7869");
+    killPx(ctx, px + shake - 6, legY - 18, 5, 10, "#5a574d");
+    killPx(ctx, px + shake + 3, legY - 16, 5, 10, "#3f3c36");
+  }
+  const mouthX = jawX + face * 6;
+  const mouthY = jawY + 8;
+  if (t > 0.4) {
+    const drip = 10 + Math.round((t * 16) % 16);
+    killPx(ctx, mouthX, mouthY, 2, drip, "#a0242c");
+    killPx(ctx, mouthX + face * 7, mouthY + 3, 2, Math.max(8, drip - 5), "#6a1010");
+    killPx(ctx, mouthX - face * 5, mouthY + 2, 2, 8, "#c43430");
+    killPx(ctx, mouthX + face * 2, mouthY + drip, 3, 2, "#4a1014");
+    if (engulf) killPx(ctx, px + shake - 1, py - 8, 2, 8, "#8a1820");
+  }
+  if (dropped) {
+    const pal = suitOf(scene.cosmetics && scene.cosmetics.suit);
+    const fallX = px + face * 42;
+    drawFallenLegs(ctx, fallX, py, -face, pal, 0);
+    killPx(ctx, fallX - face * 24, py - 18, 10, 8, "#6a1010");
+    killPx(ctx, fallX - face * 22, py - 15, 5, 4, "#efe6d2");
+    killPx(ctx, fallX - 32, py - 4, 66, 4, "#4a1014");
+    killPx(ctx, fallX - 14, py - 6, 30, 2, "#8a1820");
+    goreBits(ctx, fallX, py - 12, 14, 9);
+  }
+}
+
+function drawFallenLegs(ctx, x, y, face, pal, twitch) {
+  const f = face >= 0 ? 1 : -1;
+  const ox = Math.round(x) + (twitch || 0);
+  const oy = Math.round(y);
+  // Hip stump faces inward; boots point away so the half reads as legs on the deck.
+  killPx(ctx, ox - f * 22, oy - 16, 12, 12, "#6a1010");
+  killPx(ctx, ox - f * 20, oy - 14, 7, 7, "#c43430");
+  killPx(ctx, ox - f * 18, oy - 12, 3, 5, "#efe6d2");
+  killPx(ctx, ox - f * 16, oy - 8, 4, 3, "#4a0c10");
+  killPx(ctx, ox - 10, oy - 15, 18, 8, pal.m);
+  killPx(ctx, ox - 8, oy - 14, 14, 2, pal.l);
+  killPx(ctx, ox - 6, oy - 9, 16, 6, pal.d);
+  killPx(ctx, ox + f * 6, oy - 16, 10, 8, pal.m);
+  killPx(ctx, ox + f * 8, oy - 10, 10, 6, pal.d);
+  killPx(ctx, ox + f * 14, oy - 12, 12, 7, "#2a2420");
+  killPx(ctx, ox + f * 16, oy - 11, 8, 2, "#4a4038");
+  killPx(ctx, ox + f * 22, oy - 9, 8, 5, "#1a1614");
+  killPx(ctx, ox + f * 12, oy - 6, 11, 5, "#241c18");
+  killPx(ctx, ox + f * 20, oy - 5, 7, 4, "#1a1614");
+  killPx(ctx, ox - f * 4, oy - 5, 14, 2, "#8a1820");
+}
+
+function drawFallenTorso(ctx, x, y, face, pal, twitch) {
+  const f = face >= 0 ? 1 : -1;
+  const ox = Math.round(x) + (twitch || 0);
+  const oy = Math.round(y);
+  // Helmet on the outer side, torn waist toward the legs.
+  killPx(ctx, ox - f * 26, oy - 22, 16, 14, pal.l);
+  killPx(ctx, ox - f * 24, oy - 20, 12, 8, "#16120e");
+  killPx(ctx, ox - f * 22, oy - 18, 8, 3, "#e0a040");
+  killPx(ctx, ox - f * 23, oy - 21, 3, 1, "#efe2b8");
+  killPx(ctx, ox - f * 20, oy - 14, 6, 2, pal.d);
+  killPx(ctx, ox - f * 12, oy - 20, 18, 14, pal.m);
+  killPx(ctx, ox - f * 10, oy - 18, 14, 3, pal.h);
+  killPx(ctx, ox - f * 8, oy - 13, 10, 2, pal.stripe || "#b57a3a");
+  killPx(ctx, ox - f * 4, oy - 8, 16, 5, pal.d);
+  killPx(ctx, ox - f * 2, oy - 22, 8, 6, pal.d);
+  killPx(ctx, ox + f * 4, oy - 12, 8, 4, pal.m);
+  killPx(ctx, ox + f * 10, oy - 18, 12, 12, "#6a1010");
+  killPx(ctx, ox + f * 12, oy - 16, 7, 7, "#c43430");
+  killPx(ctx, ox + f * 14, oy - 13, 3, 5, "#efe6d2");
+  killPx(ctx, ox + f * 11, oy - 9, 5, 3, "#4a0c10");
+  killPx(ctx, ox - 4, oy - 5, 16, 2, "#8a1820");
+}
+
+function blitSwollen(ctx, stamp, x, y, grow, rise) {
+  blitStamp(ctx, stamp, x, y - rise);
+  const g = Math.max(0, grow | 0);
+  if (!g) return;
+  const top = stamp.oy - 54;
+  const bot = stamp.oy - 14;
+  const dx = Math.round(x) - stamp.ox;
+  const dy = Math.round(y) - stamp.oy - rise;
+  ctx.imageSmoothingEnabled = false;
+  for (let i = 1; i <= g; i++) {
+    ctx.drawImage(stamp.canvas, stamp.ox - 14, top, 4, bot - top, dx + stamp.ox - 14 - i, dy + top, 4, bot - top);
+    ctx.drawImage(stamp.canvas, stamp.ox + 8, top, 4, bot - top, dx + stamp.ox + 10 + i, dy + top, 4, bot - top);
+  }
+  blitRows(ctx, stamp, x, y - rise, 0, top + 1);
+  blitRows(ctx, stamp, x, y - rise, bot, stamp.oy + 2);
+}
+
+function drawLeechKill(ctx, scene, t, px, py, mx, my, face, stamp) {
+  const pulse = Math.sin(t * 16);
+  const swellT = t < 0.2 ? 0 : Math.min(1, (t - 0.2) / 0.7);
+  const grow = t < 1.02 ? Math.round(swellT * 22 + (pulse > 0 ? 5 : 0)) : 0;
+  const rise = t >= 0.2 && t < 1.02 && pulse > 0 ? 3 : 0;
+  const pal = suitOf(scene.cosmetics && scene.cosmetics.suit);
+  if (t < 1.02) {
+    if (stamp) {
+      if (grow > 0) blitSwollen(ctx, stamp, px, py, grow, rise);
+      else blitStamp(ctx, stamp, px, py);
+    }
+    if (scene.killer) {
+      drawMonster(ctx, { ...scene.killer, x: mx, y: my - 2 }, scene.time || 0);
+    }
+    if (grow > 0) {
+      // Side bulges sit outside the leech so the swell stays readable.
+      killPx(ctx, px - 28 - grow, py - 52 - rise, 18, 26, pal.m);
+      killPx(ctx, px - 26 - grow, py - 50 - rise, 10, 6, pal.h);
+      killPx(ctx, px + 12 + grow, py - 52 - rise, 18, 26, pal.l);
+      killPx(ctx, px + 16 + grow, py - 46 - rise, 10, 12, pal.m);
+      killPx(ctx, px - 30 - grow, py - 38 - rise, 10, 14, pal.d);
+      killPx(ctx, px + 22 + grow, py - 36 - rise, 10, 14, pal.d);
+      killPx(ctx, px - 32 - grow, py - 44 - rise, 7, 10, "#8a2030");
+      killPx(ctx, px + 26 + grow, py - 42 - rise, 7, 10, "#6a1010");
+      killPx(ctx, px - 10, py - 30 - rise, 20, 3, "#c43430");
+      killPx(ctx, px - 6, py - 54 - rise, 12, 3, "#a03038");
+      killPx(ctx, px - 14, py - 26 - rise, 28, 2, "#6a1010");
+      killPx(ctx, px - 22 - grow, py - 34 - rise, 4, 8, "#c43430");
+      killPx(ctx, px + 20 + grow, py - 32 - rise, 4, 8, "#a03038");
+    }
+    killPx(ctx, px - 8, py - 44, 16, 10, "#643440");
+    killPx(ctx, px - 4, py - 40, 8, 4, "#a03038");
+    killPx(ctx, px - 10, py - 36, 5, 3, "#3c2028");
+    killPx(ctx, px + 6, py - 36, 5, 3, "#3c2028");
+    return;
+  }
+  if (scene.killer) drawMonster(ctx, scene.killer, scene.time || 0);
+  const chunks = [
+    [-30, -7, 13, 7], [-16, -17, 14, 8], [-2, -12, 12, 7], [14, -9, 12, 6],
+    [-24, -24, 10, 6], [10, -22, 10, 6], [-10, -5, 12, 6], [24, -16, 9, 5],
+    [-32, -15, 9, 5], [18, -22, 8, 5], [-12, -27, 8, 5], [2, -18, 9, 5],
+    [-18, -9, 8, 4], [12, -4, 10, 4], [-4, -14, 7, 4], [22, -7, 8, 4],
+    [-26, -20, 7, 4], [8, -9, 8, 4], [-8, -21, 6, 4], [16, -12, 7, 4],
+  ];
+  killPx(ctx, px - 38, py - 5, 78, 5, "#4a1014");
+  killPx(ctx, px - 22, py - 7, 40, 3, "#8a1820");
+  killPx(ctx, px - 42, py - 34, 4, 28, "#6a1010");
+  killPx(ctx, px + 38, py - 30, 4, 24, "#5a1418");
+  killPx(ctx, px - 40, py - 22, 8, 4, "#8a2030");
+  killPx(ctx, px + 36, py - 18, 8, 4, "#a03038");
+  killPx(ctx, px - 36, py - 48, 3, 16, "#6a1010");
+  killPx(ctx, px + 34, py - 44, 3, 14, "#5a1418");
+  for (let i = 0; i < chunks.length; i++) {
+    const c = chunks[i];
+    killPx(ctx, px + c[0], py + c[1], c[2], c[3], i % 3 === 0 ? "#8a2030" : i % 3 === 1 ? "#5a1418" : "#a03038");
+    if (i % 2 === 0) killPx(ctx, px + c[0] + 1, py + c[1] + 1, 2, 1, "#c45048");
+  }
+  killPx(ctx, px - 28, py - 12, 14, 6, pal.m);
+  killPx(ctx, px - 27, py - 11, 12, 2, pal.h);
+  killPx(ctx, px + 16, py - 10, 13, 5, pal.l);
+  killPx(ctx, px + 4, py - 4, 10, 3, pal.d);
+  killPx(ctx, px - 8, py - 26, 14, 10, pal.l);
+  killPx(ctx, px - 6, py - 23, 10, 3, "#e0a040");
+  killPx(ctx, px - 5, py - 25, 3, 1, "#efe2b8");
+  killPx(ctx, px + 14, py - 26, 7, 3, "#e0d2bc");
+  killPx(ctx, px - 14, py - 9, 9, 4, "#2a2420");
+  killPx(ctx, px + 8, py - 14, 8, 4, "#2b2f36");
+  killPx(ctx, px - 2, py - 18, 6, 3, "#3a444e");
+  goreBits(ctx, px, py - 14, 16, 11);
 }
 
 export { rect, px };

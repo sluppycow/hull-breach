@@ -231,6 +231,37 @@ export function createAudio() {
       burst(0.12, 0.16, 300, 0.6);
       tone(110, 0.12, "sawtooth", 0.06, 50);
     },
+    tear() {
+      burst(0.28, 0.16, 180, 0.45);
+      burst(0.18, 0.1, 420, 0.7);
+      tone(70, 0.32, "sawtooth", 0.07, 38);
+    },
+    thud() {
+      tone(46, 0.22, "sine", 0.12, 28);
+      burst(0.12, 0.08, 90, 0.4);
+    },
+    crunch() {
+      burst(0.08, 0.14, 900, 1.4);
+      burst(0.1, 0.1, 240, 0.6);
+      tone(90, 0.08, "square", 0.04, 50);
+    },
+    chew() {
+      burst(0.16, 0.09, 320, 0.55);
+      burst(0.12, 0.06, 140, 0.4);
+      tone(62, 0.14, "sawtooth", 0.04, 40);
+    },
+    squelch() {
+      burst(0.22, 0.12, 260, 0.5);
+      tone(84, 0.2, "sine", 0.05, 48);
+    },
+    pop() {
+      burst(0.07, 0.16, 700, 0.8);
+      tone(140, 0.09, "triangle", 0.07, 60);
+    },
+    splatter() {
+      burst(0.2, 0.12, 500, 0.7);
+      burst(0.14, 0.07, 180, 0.45);
+    },
     rasp(kind) {
       if (kind === "stalker") {
         tone(420, 0.18, "sawtooth", 0.035, 180);

@@ -3,11 +3,11 @@ import {
   PAL, SUIT_PAL, VISOR_PAL, LAMP_PAL, PLAYER_H,
   drawGun, drawGunIcon, drawPlayer, drawClimbGrip, drawMonster, drawCorpse, drawProp,
   drawPickup, drawCasing, drawDoor as drawDoorSprite, drawLadder, drawSuitIcon,
-  drawEyeGlints, gunLength, rect,
+  drawEyeGlints, gunLength, rect, drawKillScene,
 } from "./sprites.js";
 import { drawText } from "./font.js";
 
-export { SUIT_PAL, VISOR_PAL, LAMP_PAL, PLAYER_H, drawGun, drawGunIcon, drawPlayer, drawClimbGrip, drawMonster, drawCorpse, drawProp, drawPickup, drawCasing, drawSuitIcon, drawEyeGlints, gunLength };
+export { SUIT_PAL, VISOR_PAL, LAMP_PAL, PLAYER_H, drawGun, drawGunIcon, drawPlayer, drawClimbGrip, drawMonster, drawCorpse, drawProp, drawPickup, drawCasing, drawSuitIcon, drawEyeGlints, gunLength, drawKillScene };
 
 export function drawDoor(ctx, seal, map, time) {
   drawDoorSprite(ctx, seal, map, time, TILE);

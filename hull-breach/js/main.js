@@ -619,6 +619,7 @@ window.__HULL = {
   setCloseup: (v) => game.setCloseup(v),
   resizeView: (w, h) => game.resizeView(w, h),
   poseAim: (angle) => game.poseAim(angle),
+  stageKill: (type, at) => game.stageKill(type, at),
   setFullLight: (v) => game.setFullLight(v),
   openArmory: () => { renderArmory(); show("screen-armory"); },
   openDecks: () => { renderDecks(); show("screen-decks"); },
