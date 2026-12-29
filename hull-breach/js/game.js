@@ -455,7 +455,9 @@ export function createGame(canvas, audio, getSave, persist) {
     ui.hud.classList.remove("hidden");
     document.getElementById("btn-pause").classList.remove("hidden");
     document.getElementById("touch").classList.toggle("hidden", !input.touch);
-    if (!s.seenHelp) {
+    if (map.outdoor) {
+      toast("FIND 10 FUEL TUBES. GET BACK TO THE POD.");
+    } else if (!s.seenHelp) {
       toast("SLOW AND QUIET. CHECK EVERY DOOR.");
       s.seenHelp = true;
       persist();
@@ -1425,6 +1427,25 @@ export function createGame(canvas, audio, getSave, persist) {
     updatePrompt();
   }
 
+  function sealBounds(seal) {
+    let top = Infinity;
+    let bot = -Infinity;
+    for (const t of seal.tiles) {
+      top = Math.min(top, t.ty * TILE);
+      bot = Math.max(bot, t.ty * TILE + TILE);
+    }
+    return { top, bot, cx: seal.tx * TILE + TILE / 2 };
+  }
+
+  function doorReachable(seal) {
+    if (!player || !seal || seal.open) return false;
+    const b = sealBounds(seal);
+    if (!Number.isFinite(b.top)) return false;
+    // either side, same floor: collision keeps the body about 24px from the hatch center
+    if (Math.abs(player.x - b.cx) > 46) return false;
+    return player.y >= b.bot - 8 && player.y <= b.bot + 16;
+  }
+
   function nearestInteract() {
     let best = null;
     let bestD = 28;
@@ -1432,7 +1453,17 @@ export function createGame(canvas, audio, getSave, persist) {
       const d = len(player.x - x, (player.y - 14) - y);
       if (d < bestD) { bestD = d; best = { kind, ref, x, y }; }
     };
-    for (const seal of map.seals) consider(seal.tx * TILE + 16, player.y - 32, "door", seal);
+    for (const seal of map.seals) {
+      if (!doorReachable(seal)) continue;
+      const b = sealBounds(seal);
+      const d = Math.abs(player.x - b.cx);
+      if (d < bestD || best == null || best.kind !== "door") {
+        // doors use their own reach; still prefer a closer pickup on the same spot
+        if (best && best.kind !== "door" && bestD < d) continue;
+        bestD = d;
+        best = { kind: "door", ref: seal, x: b.cx, y: player.y - 14 };
+      }
+    }
     for (const p of map.pickups) if (!p.taken) consider(p.x, p.y, "pickup", p);
     for (const n of map.notes) consider(n.x, n.y, "note", n);
     for (let y = 0; y < map.h; y++) {
@@ -1447,7 +1478,7 @@ export function createGame(canvas, audio, getSave, persist) {
     prompt = "";
     const it = nearestInteract();
     if (it) {
-      if (it.kind === "door") prompt = it.ref.locked ? "E / USE  ·  LOCKED SEAL" : it.ref.open ? "" : "E / USE  ·  BREACH DOOR";
+      if (it.kind === "door") prompt = it.ref.locked ? "E / USE  ·  LOCKED HATCH" : it.ref.open ? "" : "E / USE  ·  OPEN HATCH";
       else if (it.kind === "pickup") prompt = ["crate", "locker", "medcrate", "ammocase", "supply"].includes(it.ref.kind) ? "E / USE  ·  SEARCH" : it.ref.kind === "fuel" ? "E / USE  ·  TAKE FUEL" : "E / USE  ·  TAKE";
       else if (it.kind === "note") prompt = "E / USE  ·  READ CONSOLE";
       else if (it.kind === "exit") prompt = objectiveDone ? "E / USE  ·  EXTRACT" : "EXTRACTION SEALED";
@@ -1711,8 +1742,9 @@ export function createGame(canvas, audio, getSave, persist) {
         toast("SEAL RELEASED");
       }
       seal.breach = 0.55;
+      seal.slide = seal.slide || 0;
       audio.door();
-      toast("BREACHING");
+      toast("HATCH OPENING");
     } else if (it.kind === "pickup") takePickup(it.ref);
     else if (it.kind === "note") toast(it.ref.text);
     else if (it.kind === "exit") {
@@ -1752,16 +1784,39 @@ export function createGame(canvas, audio, getSave, persist) {
     document.getElementById("touch").classList.add("hidden");
   }
 
+  function tryBumpDoors() {
+    if (!player || mode !== "play") return;
+    const touchMove = input.touch && Math.abs(input.mx) > 0.2;
+    const left = keys.has("KeyA") || keys.has("ArrowLeft") || (touchMove && input.mx < 0);
+    const right = keys.has("KeyD") || keys.has("ArrowRight") || (touchMove && input.mx > 0);
+    if (!left && !right) return;
+    for (const seal of map.seals) {
+      if (seal.open || seal.locked || seal.breach > 0 || !doorReachable(seal)) continue;
+      const b = sealBounds(seal);
+      const pushingIn = (player.x <= b.cx && right) || (player.x >= b.cx && left);
+      if (!pushingIn) continue;
+      seal.breach = 0.55;
+      seal.slide = seal.slide || 0;
+      audio.door();
+      toast("HATCH OPENING");
+    }
+  }
+
   function updateDoors(dt) {
     let changed = false;
     for (const seal of map.seals) {
+      if (seal.slide == null) seal.slide = seal.open ? 1 : 0;
       if (seal.breach > 0) {
         seal.breach -= dt;
+        seal.slide = Math.min(1, seal.slide + dt / 0.42);
         if (seal.breach <= 0) {
           seal.open = true;
+          seal.breach = 0;
           for (const d of seal.tiles) d.open = true;
           changed = true;
         }
+      } else if (seal.open && seal.slide < 1) {
+        seal.slide = Math.min(1, seal.slide + dt / 0.28);
       }
     }
     if (changed) rebuildSegs();
@@ -2668,6 +2723,7 @@ export function createGame(canvas, audio, getSave, persist) {
       }
       if (!panelOpen) {
         updatePlayer(dt);
+        tryBumpDoors();
         updateDoors(dt);
         if (showcaseHold > 0) {
           showcaseHold -= dt;
@@ -2749,6 +2805,7 @@ export function createGame(canvas, audio, getSave, persist) {
   window.addEventListener("keydown", (e) => {
     if (["Space", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
     keys.add(e.code);
+    if (e.code === "KeyE" && mode === "play") input.interact = true;
     audio.unlock();
     if (mode === "crash") {
       skipCrash();

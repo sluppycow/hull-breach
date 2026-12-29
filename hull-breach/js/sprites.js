@@ -1719,6 +1719,22 @@ export function drawCasing(ctx, c) {
   }
 }
 
+function hatchWheel(ctx, cx, cy) {
+  const ring = [
+    [-3, -5], [-1, -5], [1, -5], [3, -5],
+    [-5, -3], [5, -3],
+    [-5, -1], [5, -1],
+    [-5, 1], [5, 1],
+    [-5, 3], [5, 3],
+    [-3, 5], [-1, 5], [1, 5], [3, 5],
+  ];
+  for (const [dx, dy] of ring) rect(ctx, cx + dx, cy + dy, 2, 2, "#c5ced6");
+  rect(ctx, cx - 1, cy - 4, 2, 8, "#8a96a2");
+  rect(ctx, cx - 4, cy - 1, 8, 2, "#8a96a2");
+  rect(ctx, cx - 2, cy - 2, 4, 4, "#2a333c");
+  rect(ctx, cx - 1, cy - 1, 2, 2, "#efe2b8");
+}
+
 export function drawDoor(ctx, seal, map, time, tile) {
   const x = seal.tx * tile;
   let top = Infinity;
@@ -1729,27 +1745,63 @@ export function drawDoor(ctx, seal, map, time, tile) {
   }
   if (!Number.isFinite(top)) return;
   const h = bot - top;
-  if (seal.open) {
-    rect(ctx, x + 2, top, 4, h, "#2a3038");
-    rect(ctx, x + tile - 6, top, 4, h, "#2a3038");
-    rect(ctx, x + 3, top, 1, h, "#5a6570");
-    return;
+  const slide = seal.open ? Math.max(seal.slide || 0, 0.001) : (seal.slide || 0);
+  const lift = Math.round(slide * (h - 10));
+
+  // recessed shaft and thick hatch frame
+  rect(ctx, x, top, tile, h, "#0a0d10");
+  rect(ctx, x, top, 3, h, "#1c242c");
+  rect(ctx, x + tile - 3, top, 3, h, "#12181e");
+  rect(ctx, x, top, tile, 3, "#2a333c");
+  rect(ctx, x, bot - 3, tile, 3, "#0c1014");
+  rect(ctx, x + 1, top + 1, 1, h - 2, "#5a6570");
+  rect(ctx, x + tile - 2, top + 2, 1, h - 3, "#080b0e");
+
+  // hazard stripes on the jambs
+  for (let y = top + 4; y < bot - 4; y += 6) {
+    const on = ((y / 6) & 1) === 0;
+    rect(ctx, x + 3, y, 3, 3, on ? "#c4a060" : "#1a1408");
+    rect(ctx, x + tile - 6, y, 3, 3, on ? "#1a1408" : "#c4a060");
   }
-  rect(ctx, x, top, tile, h, "#101419");
-  rect(ctx, x + 2, top + 2, tile - 4, h - 4, seal.locked ? "#3a2420" : "#2a333c");
-  rect(ctx, x + 3, top + 3, tile - 6, h - 6, seal.locked ? "#4a3028" : "#3a444e");
-  rect(ctx, x + 3, top + 3, tile - 6, 1, seal.locked ? "#6a4840" : "#5a6570");
-  rect(ctx, x + 3, bot - 5, tile - 6, 1, "#12161a");
-  rect(ctx, x + tile - 4, top + 3, 1, h - 6, "#1a2026");
-  for (let y = top + 6; y < bot - 8; y += 8) {
-    rect(ctx, x + 5, y, tile - 10, 3, "#1a1408");
-    rect(ctx, x + 5, y, 5, 3, "#8a6a30");
-    rect(ctx, x + 14, y, 5, 3, "#8a6a30");
+
+  if (slide < 0.98) {
+    const py = top + 4 - lift;
+    const ph = h - 8;
+    // sliding hatch panel
+    rect(ctx, x + 6, py, tile - 12, ph, "#243038");
+    rect(ctx, x + 7, py + 1, tile - 14, ph - 2, seal.locked ? "#3a2c28" : "#3a4650");
+    rect(ctx, x + 7, py + 1, tile - 14, 1, "#8a96a2");
+    rect(ctx, x + 7, py + 1, 1, ph - 2, "#6a7680");
+    rect(ctx, x + tile - 8, py + 2, 1, ph - 3, "#1a2228");
+    rect(ctx, x + 8, py + ph - 3, tile - 16, 1, "#161c22");
+    // inset hatch plate
+    const plateTop = py + 10;
+    const plateH = Math.max(18, ph - 22);
+    rect(ctx, x + 9, plateTop, tile - 18, plateH, "#1a2228");
+    rect(ctx, x + 10, plateTop + 1, tile - 20, plateH - 2, "#2c3842");
+    rect(ctx, x + 10, plateTop + 1, tile - 20, 1, "#6a7680");
+    // bolts
+    const bolts = [
+      [x + 8, py + 6], [x + tile - 10, py + 6],
+      [x + 8, py + ph - 8], [x + tile - 10, py + ph - 8],
+    ];
+    for (const [bx, by] of bolts) {
+      rect(ctx, bx, by, 2, 2, "#8a96a2");
+      rect(ctx, bx, by, 1, 1, "#d0d6dc");
+    }
+    hatchWheel(ctx, x + 16, py + Math.floor(ph / 2));
+    // status lamp
+    const lit = seal.locked ? "#ff4a3a" : "#5dffa0";
+    const dim = seal.locked ? "#6a2020" : "#1e4a32";
+    const blink = Math.sin(time * 3.1 + seal.tx) > -0.2;
+    rect(ctx, x + 13, py + 5, 6, 3, "#0c1014");
+    rect(ctx, x + 14, py + 6, 4, 1, blink ? lit : dim);
+  } else {
+    // open hatch: panel parked in the header, doorway clear
+    rect(ctx, x + 6, top + 3, tile - 12, 6, "#2c3842");
+    rect(ctx, x + 7, top + 4, tile - 14, 1, "#6a7680");
+    rect(ctx, x + 14, top + 5, 4, 2, seal.locked ? "#6a2020" : "#3d8a58");
   }
-  const led = seal.locked ? PAL.crimson : "#4a7a52";
-  const blink = Math.sin(time * 2.2 + seal.tx) > 0 ? led : "#243028";
-  rect(ctx, x + 13, top + Math.floor(h / 2), 3, 3, blink);
-  rect(ctx, x + 2, bot - 4, tile - 4, 3, "#8a6a30");
 }
 
 export function drawLadder(ctx, x, y, tile) {
