@@ -984,7 +984,7 @@ export function createGame(canvas, audio, getSave, persist) {
     return false;
   }
 
-  const AIM_FIRE = 0.62;
+  const AIM_FIRE = 0.46;
   let aimWasPast = false;
   function playerAiming() {
     if (input.touch && input.aimHeld) return Math.hypot(input.aimX, input.aimY) > 0.16;
@@ -1017,7 +1017,7 @@ export function createGame(canvas, audio, getSave, persist) {
 
   function laserHit() {
     const origin = lampOrigin();
-    const maxDist = 460;
+    const maxDist = 680;
     const hit = raycast(origin.x, origin.y, player.aim, maxDist, nearbySegs(segs, origin.x, origin.y, maxDist));
     let dist = hit.d;
     const dx = Math.cos(player.aim);
@@ -1033,23 +1033,26 @@ export function createGame(canvas, audio, getSave, persist) {
   }
 
   function drawLaser() {
-    if (mode !== "play" || showcaseHold > 0 || !player || !input.touch) return;
+    if (mode !== "play" || !player || !input.touch) return;
     const hit = laserHit();
     const steps = Math.max(1, Math.floor(hit.dist));
     const laser = settings().laser || "green";
-    const laserCol = laser === "red" ? ["#ff8a78", "#d2453a"] : laser === "amber" ? ["#ffe08a", "#d9a23a"] : laser === "cyan" ? ["#b8f4ff", "#3db8cc"] : ["#7dff9a", "#3dcc62"];
-    for (let i = 6; i < steps; i += 2) {
+    const laserCol = laser === "red" ? ["#ffd0c8", "#ff5a4a"] : laser === "amber" ? ["#fff1b0", "#ffc44a"] : laser === "cyan" ? ["#e8fdff", "#5ad8ee"] : ["#d8ffe4", "#3dff78"];
+    const nx = -Math.sin(player.aim);
+    const ny = Math.cos(player.aim);
+    for (let i = 4; i < steps; i += 1) {
       const x = Math.round(hit.ox + Math.cos(player.aim) * i - cam.x);
       const y = Math.round(hit.oy + Math.sin(player.aim) * i - cam.y);
-      ctx.fillStyle = i % 4 === 0 ? laserCol[0] : laserCol[1];
-      ctx.fillRect(x, y, 1, 1);
+      ctx.fillStyle = i % 3 === 0 ? laserCol[0] : laserCol[1];
+      ctx.fillRect(x, y, 2, 2);
+      ctx.fillRect(Math.round(x + nx), Math.round(y + ny), 1, 1);
     }
     const ex = Math.round(hit.x - cam.x);
     const ey = Math.round(hit.y - cam.y);
     ctx.fillStyle = "#f4fff8";
+    ctx.fillRect(ex - 2, ey - 2, 5, 5);
+    ctx.fillStyle = laserCol[0];
     ctx.fillRect(ex - 1, ey - 1, 3, 3);
-    ctx.fillStyle = laserCol[1];
-    ctx.fillRect(ex, ey, 1, 1);
   }
 
   function fire() {
@@ -1427,9 +1430,9 @@ export function createGame(canvas, audio, getSave, persist) {
     let top = floor;
     for (const box of stepBoxes()) {
       const h = floor - box.y0;
-      // Small debris is stepped over by the feet. Taller lips still raise the body.
-      if (h <= 16) continue;
-      if (x + 7 > box.x0 && x - 7 < box.x1 && box.y0 < top && h <= 28) top = box.y0;
+      // Body steps up onto low lips. Feet stay on the old walk cycle, with no per-leg lift.
+      if (h < 4 || h > 28) continue;
+      if (x + 7 > box.x0 && x - 7 < box.x1 && box.y0 < top) top = box.y0;
     }
     return top;
   }
@@ -1542,6 +1545,10 @@ export function createGame(canvas, audio, getSave, persist) {
     }
     if ((stair || player.usingStairs) && (keys.has("KeyW") || keys.has("ArrowUp"))) stairJumpBlock = true;
     const stairMove = !!player.usingStairs && player.onGround && !player.climbing && stairDir !== 0;
+    if ((player.search || 0) > 0) {
+      input.jump = false;
+      input.mx = 0;
+    }
 
     let ix = 0;
     let moveMag = 1;
@@ -1556,6 +1563,7 @@ export function createGame(canvas, audio, getSave, persist) {
       if (touchMove && !keys.has("KeyA") && !keys.has("KeyD") && !keys.has("ArrowLeft") && !keys.has("ArrowRight")) {
         moveMag = Math.min(1, Math.abs(input.mx));
       }
+      if ((player.search || 0) > 0) ix = 0;
     }
     const analogRun = input.touch && moveMag >= 0.88 && ix !== 0;
     const sprint = ((keys.has("ShiftLeft") || keys.has("ShiftRight") || input.sprint || analogRun) && player.stam > 1 && ix !== 0 && !player.climbing && !legsBroken() && !player.crouch);
@@ -1574,7 +1582,7 @@ export function createGame(canvas, audio, getSave, persist) {
     if (legsBroken()) speed *= 0.4;
     else if (player.limbs.legs.broken) speed *= 0.82;
     if (player.limbs.legs.bruise > 0 || player.limbs.legs.pain > 0) speed *= 0.9;
-    player.limp = legsBroken() || player.hp < player.maxHp * 0.38;
+    player.limp = legsBroken() || !!(player.limbs.legs.broken && player.limbs.legs.splinted) || player.hp < player.maxHp * 0.38;
     player.jumpLock = Math.max(0, (player.jumpLock || 0) - dt);
     const target = ix * speed * (touchMove && !sprint ? 1 : 1);
     const prevVx = player.vx;
@@ -1650,7 +1658,7 @@ export function createGame(canvas, audio, getSave, persist) {
     }
 
     if (player.onGround && !player.climbing && !(player.mantleT > 0)) {
-      const step = plantedBodyY();
+      const step = supportY(player.x, player.y);
       const rise = player.y - step;
       if (rise > 0.35 && rise <= 18 && !playerPartsBlocked(player.x, step, bodyH())) {
         // Body height follows the planted feet instead of snapping onto the lip.
@@ -1700,7 +1708,7 @@ export function createGame(canvas, audio, getSave, persist) {
     } else player.vy = 0;
     }
     }
-    player.step = plantedBodyY() < playerFloorY(player.x, player.y) - 2 ? 1 : Math.max(0, (player.step || 0) - dt * 5);
+    player.step = supportY(player.x, player.y) < playerFloorY(player.x, player.y) - 2 ? 1 : Math.max(0, (player.step || 0) - dt * 5);
     unstickPlayer();
 
     if (wasGround && !player.onGround && player.fallFrom == null) player.fallFrom = player.y;
@@ -1721,10 +1729,8 @@ export function createGame(canvas, audio, getSave, persist) {
 
     player.x = clamp(player.x, 24, map.pxW - 24);
     player.moving = Math.abs(player.vx) > 8 || player.climbing;
-    player.strideScale = clamp(Math.abs(player.vx) / 48, 0.55, 1.85);
     if (player.moving) {
-      const pace = player.backpedal ? 6.2 : 7.4;
-      player.walk += dt * pace * player.strideScale * (sprint ? 1.15 : 1) * (player.hp < player.maxHp * 0.38 ? 0.7 : 1);
+      player.walk += dt * (sprint ? 11 : player.backpedal ? 6 : 8) * (player.hp < player.maxHp * 0.38 || legsBroken() ? 0.7 : 1);
       footT -= dt;
       if (footT <= 0 && player.onGround) {
         footT = sprint ? 0.28 : 0.42;
@@ -1788,13 +1794,11 @@ export function createGame(canvas, audio, getSave, persist) {
       if (facingAim < -0.32) player.face = Math.cos(player.aim) < 0 ? -1 : 1;
     }
     const lookPitch = Math.atan2(Math.sin(player.aim), Math.cos(player.aim) * (player.face || 1));
-    let bendWant = 0;
-    if (lookPitch > 0.34) bendWant = Math.min(1, (lookPitch - 0.34) / 0.38);
-    else if (lookPitch < -0.34) bendWant = -Math.min(1, (-lookPitch - 0.34) / 0.36);
-    if (player.mantleT > 0) bendWant *= 0.2;
-    const bendEase = 1 - Math.exp(-dt / 0.3);
-    player.aimBend = (player.aimBend || 0) + (bendWant - (player.aimBend || 0)) * bendEase;
-    updateFeet(dt);
+    const headWant = Math.max(-0.42, Math.min(0.46, lookPitch));
+    const headEase = 1 - Math.exp(-dt / 0.11);
+    player.headPitch = (player.headPitch || 0) + (headWant - (player.headPitch || 0)) * headEase;
+    updateSearch(dt);
+    updateLegTrail(dt);
     if (player.prevFace != null && player.prevFace !== player.face) player.turn = 1;
     player.prevFace = player.face;
     player.turn = Math.max(0, (player.turn || 0) - dt * 5.5);
@@ -1951,6 +1955,69 @@ export function createGame(canvas, audio, getSave, persist) {
       toast(prefix + "SCRAP");
     }
     syncBodyPanel();
+  }
+
+  function beginSearch(pickup) {
+    if (!player || player.searchT > 0 || !pickup || pickup.taken) return;
+    player.searchT = 0.001;
+    player.searchDur = 0.68;
+    player.search = 0.001;
+    player.searchPickup = pickup;
+    player.searchGranted = false;
+    player.vx = 0;
+    audio.rummage();
+  }
+
+  function updateSearch(dt) {
+    if (!player || !(player.searchT > 0)) return;
+    player.searchT += dt;
+    player.search = Math.min(1, player.searchT / (player.searchDur || 0.68));
+    player.vx = 0;
+    player.moving = false;
+    if (!player.searchGranted && player.search >= 0.52) {
+      player.searchGranted = true;
+      if (player.searchPickup && !player.searchPickup.taken) takePickup(player.searchPickup);
+    }
+    if (player.searchT >= (player.searchDur || 0.68)) {
+      player.searchT = 0;
+      player.search = 0;
+      player.searchPickup = null;
+      player.searchGranted = false;
+    }
+  }
+
+  function updateLegTrail(dt) {
+    if (!player) return;
+    for (const d of decals) {
+      if (!d.trail) continue;
+      d.life -= dt;
+      d.a = Math.max(0, (d.life / d.lifeMax) * 0.88);
+    }
+    for (let i = decals.length - 1; i >= 0; i--) {
+      if (decals[i].trail && decals[i].life <= 0) decals.splice(i, 1);
+    }
+    const legs = player.limbs && player.limbs.legs;
+    if (!legs || !legs.broken || legs.splinted || !player.onGround) return;
+    player.bloodT = (player.bloodT || 0) - dt;
+    const moving = Math.abs(player.vx) > 8;
+    if (!moving && player.bloodT > 0) return;
+    if (player.bloodT > 0) return;
+    player.bloodT = moving ? 0.11 : 0.42;
+    let trails = 0;
+    for (const d of decals) if (d.trail) trails++;
+    if (trails >= 36) {
+      const idx = decals.findIndex((d) => d.trail);
+      if (idx >= 0) decals.splice(idx, 1);
+    }
+    decals.push({
+      kind: "splatter",
+      trail: true,
+      x: player.x - (player.face || 1) * 3 + (Math.random() * 4 - 2),
+      y: player.y - 1,
+      a: 0.88,
+      life: 6.5,
+      lifeMax: 6.5,
+    });
   }
 
   function takePickup(p) {
@@ -2215,7 +2282,11 @@ export function createGame(canvas, audio, getSave, persist) {
       seal.slide = seal.slide || 0;
       audio.door();
       toast("HATCH OPENING");
-    } else if (it.kind === "pickup") takePickup(it.ref);
+    } else if (it.kind === "pickup") {
+      const box = it.ref;
+      if (box.kind === "crate" || box.kind === "locker" || box.kind === "medcrate" || box.kind === "ammocase" || box.kind === "supply") beginSearch(box);
+      else takePickup(box);
+    }
     else if (it.kind === "note") toast(it.ref.text);
     else if (it.kind === "exit") {
         if (!objectiveDone) {
@@ -3646,13 +3717,34 @@ export function createGame(canvas, audio, getSave, persist) {
     return { x: (x / m) * k, y: (y / m) * k };
   }
   function resetStick(el) { el.querySelector(".knob").style.transform = ""; }
+  const blockTouch = (e) => { if (e.cancelable) e.preventDefault(); };
+  for (const el of [touchRoot, moveStick, aimStick, canvas]) {
+    el.addEventListener("touchstart", blockTouch, { passive: false });
+    el.addEventListener("touchmove", blockTouch, { passive: false });
+    el.addEventListener("contextmenu", blockTouch);
+    el.addEventListener("selectstart", blockTouch);
+  }
+  touchRoot.querySelectorAll(".tbtn").forEach((btn) => {
+    btn.addEventListener("touchstart", blockTouch, { passive: false });
+    btn.addEventListener("touchmove", blockTouch, { passive: false });
+    btn.addEventListener("contextmenu", blockTouch);
+    btn.addEventListener("selectstart", blockTouch);
+  });
+  document.addEventListener("contextmenu", (e) => {
+    if (e.target && (e.target === canvas || touchRoot.contains(e.target))) e.preventDefault();
+  });
+  document.addEventListener("selectstart", (e) => {
+    if (e.target && (e.target === canvas || touchRoot.contains(e.target) || e.target === document.body)) e.preventDefault();
+  });
   moveStick.addEventListener("pointerdown", (e) => {
+    if (e.cancelable) e.preventDefault();
     active.move = e.pointerId;
     const v = stickVec(moveStick, e);
     input.mx = v.x; input.my = v.y;
     input.touch = true;
   });
   aimStick.addEventListener("pointerdown", (e) => {
+    if (e.cancelable) e.preventDefault();
     active.aim = e.pointerId;
     const v = stickVec(aimStick, e);
     input.aimX = v.x; input.aimY = v.y;
@@ -3719,10 +3811,20 @@ export function createGame(canvas, audio, getSave, persist) {
     btn.addEventListener("pointerleave", up);
   });
 
-  window.addEventListener("touchstart", () => {
+  window.addEventListener("touchstart", (e) => {
     input.touch = true;
     if (mode === "play") document.getElementById("touch").classList.remove("hidden");
-  }, { passive: true });
+    const t = e.target;
+    if (t && (t === canvas || (touchRoot && touchRoot.contains(t)))) {
+      if (e.cancelable) e.preventDefault();
+    }
+  }, { passive: false });
+  window.addEventListener("touchmove", (e) => {
+    const t = e.target;
+    if (t && (t === canvas || (touchRoot && touchRoot.contains(t)))) {
+      if (e.cancelable) e.preventDefault();
+    }
+  }, { passive: false });
 
   if (matchMedia("(pointer: coarse)").matches || ("ontouchstart" in window && navigator.maxTouchPoints > 0 && window.innerWidth < 1100)) {
     input.touch = window.innerWidth <= 980 || matchMedia("(pointer: coarse)").matches;

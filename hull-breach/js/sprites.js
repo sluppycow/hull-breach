@@ -584,17 +584,21 @@ function drawGlove(buf, x, y, pal, front) {
 function drawSpecialist(p, cosmetics, time) {
   const pal = suitOf(cosmetics.suit);
   const visor = VISOR_PAL[cosmetics.visor] || VISOR_PAL.amber;
-  const bendNow = Math.max(-1, Math.min(1, p.aimBend || 0));
-  const crouchAmt = Math.max(0, Math.min(1, Math.max(p.crouchAmt == null ? (p.crouch ? 1 : 0) : p.crouchAmt, Math.max(0, bendNow) * 0.52)));
-  const crouch = crouchAmt > 0.45;
-  const limp = !!p.limp || p.hp < p.maxHp * 0.38;
+  const search = Math.max(0, Math.min(1, p.search || 0));
+  const searchCrouch = search <= 0 ? 0 : search < 0.28 ? search / 0.28 : search < 0.72 ? 1 : Math.max(0, 1 - (search - 0.72) / 0.28);
+  const crouch = !!p.crouch || searchCrouch > 0.42;
+  const legs = p.limbs && p.limbs.legs;
+  const legBroken = !!(legs && legs.broken);
+  const legSplinted = !!(legBroken && legs.splinted);
+  const limp = !!p.limp || p.hp < p.maxHp * 0.38 || legBroken;
   const dead = (p.crumple || 0) > 0;
   const crumple = Math.min(1, p.crumple || 0);
-  const moving = !!p.moving && !dead;
+  const moving = !!p.moving && !dead && search <= 0;
   const phase = p.walk || 0;
   const face = p.face || 1;
   let pitch = localPitch(p.aim || 0, face);
-  pitch = Math.max(-0.95, Math.min(1.02, pitch));
+  // Arm aim stays inside the shoulder reach. Straight-up and straight-down used to pull the gun off the body.
+  pitch = Math.max(-0.70, Math.min(0.66, pitch));
   if (dead) pitch = 0.85 * crumple;
   const tuck = Math.max(0, Math.min(0.78, p.gunTuck || 0));
 
@@ -603,34 +607,23 @@ function drawSpecialist(p, cosmetics, time) {
   const feet = 118;
   const suit = [pal.s, pal.d, pal.m, pal.l];
   const rearSuit = [pal.k, pal.s, pal.d, pal.m];
-  const pace = Math.max(0.55, Math.min(1.85, p.strideScale || 1));
-  const strideBob = (p.sprinting ? 3.8 : p.backpedal ? 1.7 : 2.9) * (0.72 + pace * 0.28);
-  const weight = moving ? Math.sin(phase) : 0;
-  const bob = moving ? Math.sin(phase * 2) * strideBob : Math.sin(time * 2.2) * 1.15;
-  const turn = Math.max(0, Math.min(1, p.turn || 0));
+  // Old walk/idle cycle from the pre-v14 pose: small body bob, no sprint stride warp.
+  const bob = moving ? Math.abs(Math.sin(phase)) * 1.0 : Math.sin(time * 2.2) * 0.9;
   const land = Math.max(0, Math.min(1, p.land || 0));
   const stumble = Math.max(0, Math.min(1, p.stumble || 0));
   const reload = Math.max(0, Math.min(1, p.reload || 0));
   const mantle = Math.max(0, Math.min(1, p.mantle || 0));
   const step = Math.max(0, Math.min(1, p.step || 0));
-  const bend = Math.max(-1, Math.min(1, p.aimBend || 0));
   const reloadTilt = reload > 0 && reload < 1 ? Math.sin(reload * Math.PI) : 0;
   const climbU = mantle;
   const climbH = Math.max(14, p.climbH || 28);
   const climbLift = Math.max(0, p.climbLift || 0);
   const climbLip = feet - Math.max(10, climbH - climbLift);
   const climbReach = Math.max(8, Math.min(32, p.climbReach == null ? 16 : p.climbReach));
-  const lean = 2.2 + pitch * 3.2 + (moving ? weight * (p.sprinting ? 2.4 : 1.85) * pace : 0) + (p.recoil || 0) * 0.55 + (p.lean || 0) * 1.6 + stumble * 2.2 - tuck * 1.2 + reloadTilt * 1.4 + (climbU > 0 && climbU < 0.64 ? 2.2 : 0) + turn * 1.4 + bend * 20.5;
+  const lean = 2.2 + pitch * 3.2 + (moving ? Math.sin(phase) * 0.4 : 0) + (p.recoil || 0) * 0.55 + (p.lean || 0) * 1.6 + stumble * 2.2 - tuck * 1.2 + reloadTilt * 1.4 + (climbU > 0 && climbU < 0.64 ? 3.4 : 0);
   // Armored soldier: shorter legs, taller torso. Chest stays near the old aim height.
-  let hipY = feet - (27 - crouchAmt * 10) + bob + crumple * 12 + land * 3.2 - step * 3 + Math.max(0, bend) * 9.4;
-  let chestY = hipY - (24 - crouchAmt * 7) + crumple * 8 + pitch * 1.6 + land * 1.4 + reloadTilt * 2.2 + bend * 8.2;
-  if (bend > 0.12 && mantle <= 0 && !dead) {
-    hipY += bend * 6.2;
-    chestY += bend * 9.4;
-  } else if (bend < -0.12 && mantle <= 0 && !dead) {
-    hipY += bend * 3.1;
-    chestY += bend * 5.6;
-  }
+  let hipY = feet - (crouch ? 17 : 27) + bob + crumple * 12 + land * 3.2 - step * 3 + searchCrouch * 7;
+  let chestY = hipY - (crouch ? 17 : 24) + crumple * 8 + pitch * 1.6 + land * 1.4 + reloadTilt * 2.2 + searchCrouch * 3;
   if (climbU > 0 && !dead) {
     if (climbU < 0.32) {
       // Drop under the lip so both hands can reach straight up.
@@ -645,31 +638,29 @@ function drawSpecialist(p, cosmetics, time) {
       chestY += 2;
     }
   }
-  const hipX = ox + lean * 0.16 + weight * (p.sprinting ? 4.0 : 3.25) * pace;
-  const chestX = ox + lean - weight * (p.sprinting ? 3.3 : 2.55) * pace + bend * 14.4;
+  const hipX = ox + lean * 0.16;
+  const chestX = ox + lean;
 
-  const stride = moving ? (limp ? 3.4 : (p.sprinting ? 10.2 : p.backpedal ? 4.8 : 8.1)) * pace : 0;
+  const stride = moving ? (legBroken ? (legSplinted ? 4.4 : 3.2) : limp ? 3.2 : 6.2) : 0;
   const backpedal = !!p.backpedal;
   function foot(ph, planted, drag) {
-    const wave = Math.sin(ph);
-    const swing = moving ? wave * stride * (backpedal ? -1 : 1) * (drag ? 0.55 : 1) : 0;
-    // Plant through the lower half of the stride, then lift and reach.
-    const lift = moving ? Math.max(0, wave) * (drag ? 2.1 : (p.sprinting ? 8.0 : 6.8)) * (0.8 + pace * 0.2) : 0;
-    const plant = moving && wave < -0.2 ? 0 : lift;
-    return { x: hipX + planted + swing, y: feet - plant };
+    const swing = moving ? Math.sin(ph) * stride * (backpedal ? -1 : 1) * (drag ? 0.55 : 1) : 0;
+    const lift = moving ? Math.max(0, Math.sin(ph)) * (drag ? 1.4 : 4.2) : 0;
+    return { x: hipX + planted + swing, y: feet - lift };
   }
   // Athletic stance: rear heel back, front foot forward, knees free to bend.
   const farFoot = foot(phase + Math.PI, crouch ? -5 : -7, limp);
-  const nearFoot = foot(phase, crouch ? 6 : 8, false);
+  const nearFoot = foot(phase, crouch ? 6 : 8, legBroken && !legSplinted);
   if (crouch && !dead) {
     farFoot.y = feet;
     nearFoot.y = feet;
   }
-  if (mantle <= 0 && !dead) {
-    const liftL = Math.max(0, p.footLiftL || 0);
-    const liftR = Math.max(0, p.footLiftR || 0);
-    farFoot.y -= liftL;
-    nearFoot.y -= liftR;
+  if (legBroken && mantle <= 0 && !dead) {
+    // Broken shin kicks the near boot out and drops the hip on that side.
+    nearFoot.x += legSplinted ? 2 : 4;
+    const dip = moving && Math.sin(phase) > 0.15 ? (legSplinted ? 1 : 2) : 0;
+    hipY += dip;
+    chestY += dip;
   }
   if (climbU > 0 && !dead) {
     if (climbU < 0.32) {
@@ -706,6 +697,10 @@ function drawSpecialist(p, cosmetics, time) {
   const nearHip = { x: hipX + 1.4, y: hipY + 1 };
   const farKnee = solveIK(farHip.x, farHip.y, farFoot.x + 1, farFoot.y - 6, thigh, shin, -1);
   const nearKnee = solveIK(nearHip.x, nearHip.y, nearFoot.x + 1, nearFoot.y - 6, thigh, shin, -1);
+  // Fracture folds the shin the wrong way, just below the knee.
+  const breakAt = legBroken && mantle <= 0 && !dead
+    ? { x: nearKnee.x - (legSplinted ? 1 : 3), y: nearKnee.y + (legSplinted ? 5 : 6) }
+    : null;
 
   function bootAt(foot, near) {
     drawTacticalBoot(buf, foot, near);
@@ -721,8 +716,9 @@ function drawSpecialist(p, cosmetics, time) {
   function trouser(hip, knee, foot, near) {
     const ramp = near ? suit : rearSuit;
     capsule(buf, hip.x, hip.y, knee.x, knee.y, near ? 5.0 : 4.4, ramp);
-    const calfX = knee.x + (foot.x - knee.x) * 0.38;
-    const calfY = knee.y + (foot.y - 6 - knee.y) * 0.55;
+    const kink = near && breakAt ? breakAt : null;
+    const calfX = kink ? kink.x : knee.x + (foot.x - knee.x) * 0.38;
+    const calfY = kink ? kink.y : knee.y + (foot.y - 6 - knee.y) * 0.55;
     capsule(buf, knee.x, knee.y, calfX, calfY, near ? 4.5 : 4.0, ramp);
     capsule(buf, calfX, calfY, foot.x, foot.y - 6, near ? 4.1 : 3.6, ramp);
     ellipse(buf, knee.x, knee.y, near ? 3.7 : 3.3, near ? 3.3 : 2.9, ramp);
@@ -778,19 +774,23 @@ function drawSpecialist(p, cosmetics, time) {
   put(buf, Math.round(hipX - 5), Math.round(hipY + 2), pal.s);
   put(buf, Math.round(hipX + 5), Math.round(hipY + 3), pal.k);
 
-  const neckX = chestX + 1 - weight * 1.35 * pace;
-  const neckY = chestY - 1 + pitch * 0.35 + (moving ? Math.sin(phase * 2) * (1.7 + pace * 0.4) : Math.sin(time * 2.2) * 0.45) + bend * 3.2;
+  const headStep = moving ? Math.round(Math.abs(Math.sin(phase)) * (p.sprinting ? 2 : 1)) : 0;
+  const headBreath = moving || search > 0 ? 0 : Math.round(Math.sin(time * 2.2));
+  const headNod = Math.round(Math.min(1, p.recoil || 0) * 2);
+  const neckX = chestX + 1;
+  const neckY = chestY - 1 + pitch * 0.35 + headStep + headBreath + headNod;
   // short padded collar the helmet seats into
   box(buf, neckX - 6, neckY - 1, 12, 5, pal.k);
   box(buf, neckX - 5, neckY, 10, 3, pal.d);
   box(buf, neckX - 4, neckY + 1, 8, 2, pal.m);
   put(buf, Math.round(neckX + 2), Math.round(neckY + 1), pal.l);
 
-  const shoulderX = chestX + 5 + weight * 2.1 * pace;
-  const shoulderY = chestY + 6 + pitch * 2.2 + bend * 2.2;
+  const shoulderX = chestX + 5;
+  const shoulderY = chestY + 6 + pitch * 2.2;
   const kick = (p.recoil || 0) * 0.9;
   if (reload > 0 && reload < 1) pitch += 0.85 * reloadTilt;
-  const headPitch = mantle > 0 && mantle < 0.9 ? -0.82 : Math.max(-0.78, Math.min(0.86, pitch + bend * 0.28));
+  const look = p.headPitch == null ? pitch : p.headPitch;
+  const headPitch = mantle > 0 && mantle < 0.9 ? -0.82 : Math.max(-0.46, Math.min(0.5, look));
   if (mantle > 0 && mantle < 0.9) pitch = -0.74;
   const gripDist = (9.2 - kick) * (1 - tuck * 0.58);
   let handX = shoulderX + Math.cos(pitch) * gripDist;
@@ -798,6 +798,18 @@ function drawSpecialist(p, cosmetics, time) {
   const guardReach = ((p.gun === "pistol" ? 11 : 17) - kick) * (1 - tuck * 0.55);
   let supportX = handX + Math.cos(pitch) * guardReach;
   let supportY = handY + Math.sin(pitch) * guardReach + 1.2;
+  if (mantle <= 0 && search <= 0 && reload <= 0 && !dead) {
+    const reachX = handX - (shoulderX - 5);
+    const reachY = handY - (shoulderY + 3);
+    const reach = Math.hypot(reachX, reachY);
+    const maxReach = 14.2;
+    if (reach > maxReach) {
+      handX = shoulderX - 5 + reachX * (maxReach / reach);
+      handY = shoulderY + 3 + reachY * (maxReach / reach);
+      supportX = handX + Math.cos(pitch) * guardReach;
+      supportY = handY + Math.sin(pitch) * guardReach + 1.2;
+    }
+  }
   let magOut = false;
   let magIn = false;
   if (reload > 0 && reload < 1 && !dead) {
@@ -820,12 +832,12 @@ function drawSpecialist(p, cosmetics, time) {
       handY -= 3;
     }
   }
-  if (moving && mantle <= 0 && reload <= 0 && !dead) {
-    const sway = Math.sin(phase) * (p.sprinting ? 5.0 : 3.8) * pace;
-    handY += sway;
-    supportY += sway * 0.82;
-    handX += Math.cos(phase) * (p.sprinting ? 2.6 : 1.9) * pace;
-    supportX += Math.cos(phase) * 1.25 * pace;
+  if (search > 0 && mantle <= 0 && reload <= 0 && !dead) {
+    const reach = search < 0.28 ? 0 : search < 0.58 ? (search - 0.28) / 0.3 : Math.max(0, 1 - (search - 0.58) / 0.22);
+    handX = chestX + 8 + reach * 10;
+    handY = chestY + 14 + reach * 12;
+    supportX = chestX + 2 + reach * 7;
+    supportY = chestY + 16 + reach * 10;
   }
   if (mantle > 0 && !dead) {
     const u = mantle;
@@ -930,6 +942,27 @@ function drawSpecialist(p, cosmetics, time) {
   }
 
   drawHumanHelmet(buf, pal, visor, neckX, neckY + reloadTilt * 1.2, headPitch);
+  if (breakAt) {
+    const bx = Math.round(breakAt.x);
+    const by = Math.round(breakAt.y);
+    if (legSplinted) {
+      box(buf, bx - 3, by - 4, 7, 9, "#cfc6b0");
+      box(buf, bx - 2, by - 3, 5, 7, "#e4dcc8");
+      box(buf, bx - 3, by - 1, 7, 2, "#8a3030");
+      box(buf, bx - 3, by + 2, 7, 1, "#6a2428");
+      put(buf, bx + 2, by - 2, "#f2ead8");
+    } else {
+      box(buf, bx - 2, by - 2, 5, 5, "#4c1014");
+      box(buf, bx - 1, by - 1, 3, 3, "#7a181e");
+      put(buf, bx, by, "#a82830");
+      put(buf, bx + 1, by + 1, "#3a0c10");
+      // small white bone jutting from the open shin
+      box(buf, bx + 2, by - 1, 4, 2, "#cfc8b8");
+      put(buf, bx + 5, by - 1, "#efe6d4");
+      put(buf, bx + 3, by, "#8a8478");
+      put(buf, bx - 1, by + 3, "#5a1418");
+    }
+  }
   outline(buf);
   drawGlove(buf, handX, handY + 1, pal, false);
   drawGlove(buf, supportX, supportY, pal, true);
@@ -956,7 +989,8 @@ export function drawPlayer(ctx, p, cosmetics, time) {
   const walkKey = p.moving ? Math.round((((p.walk || 0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) * 24) : 0;
   const led = (time % 2.4) < 0.16 ? 1 : 0;
   const breath = p.moving ? 0 : Math.round(Math.sin(time * 2.2) * 4);
-  const key = ["p33", cosmetics.suit, cosmetics.visor, p.gun || "pistol", pitchKey, walkKey, Math.round((p.crouchAmt == null ? (p.crouch ? 1 : 0) : p.crouchAmt) * 6), p.moving ? 1 : 0, p.sprinting ? 1 : 0, p.backpedal ? 1 : 0, p.limp || p.hp < p.maxHp * 0.38 ? 1 : 0, p.hp < p.maxHp * 0.5 ? 1 : 0, Math.round((p.recoil || 0) * 2), Math.round((p.crumple || 0) * 6), Math.round((p.gunTuck || 0) * 8), Math.round((p.lean || 0) * 4), Math.round((p.land || 0) * 4), Math.round((p.turn || 0) * 4), Math.round((p.stumble || 0) * 3), Math.round((p.reload || 0) * 16), Math.round((p.mantle || 0) * 20), Math.round(p.climbH || 0), Math.round(p.climbLift || 0), Math.round(p.climbReach || 0), Math.round((p.step || 0) * 6), Math.round((p.aimBend || 0) * 8), Math.round(p.footLiftL || 0), Math.round(p.footLiftR || 0), Math.round((p.strideScale || 1) * 6), led, breath].join(":");
+  const legs = p.limbs && p.limbs.legs;
+  const key = ["p34", cosmetics.suit, cosmetics.visor, p.gun || "pistol", pitchKey, walkKey, p.crouch ? 1 : 0, p.moving ? 1 : 0, p.sprinting ? 1 : 0, p.backpedal ? 1 : 0, p.limp || p.hp < p.maxHp * 0.38 ? 1 : 0, p.hp < p.maxHp * 0.5 ? 1 : 0, Math.round((p.recoil || 0) * 2), Math.round((p.crumple || 0) * 6), Math.round((p.gunTuck || 0) * 8), Math.round((p.lean || 0) * 4), Math.round((p.land || 0) * 4), Math.round((p.stumble || 0) * 3), Math.round((p.reload || 0) * 16), Math.round((p.mantle || 0) * 20), Math.round(p.climbH || 0), Math.round(p.climbLift || 0), Math.round(p.climbReach || 0), Math.round((p.step || 0) * 6), Math.round((p.search || 0) * 16), Math.round((p.headPitch || 0) * 20), legs && legs.broken ? 1 : 0, legs && legs.splinted ? 1 : 0, led, breath].join(":");
   const built = cachedPose(key, () => drawSpecialist(p, cosmetics, time));
   const dx = Math.round(p.x) - (face > 0 ? built.ox : built.canvas.width - built.ox);
   const dy = Math.round(p.y) - built.oy;
@@ -1000,7 +1034,7 @@ export function drawPlayer(ctx, p, cosmetics, time) {
     ctx.fillRect(Math.round(handX) - 1, Math.round(handY) - 1, 2, 1);
     ctx.fillRect(Math.round(supportX) - 1, Math.round(supportY) - 1, 2, 1);
   } else if ((p.crumple || 0) < 0.7) {
-    drawGunRotated(ctx, p.gun || "pistol", handX, handY, aim, p.recoil || 0);
+    if ((p.search || 0) < 0.18 || (p.search || 0) > 0.86) drawGunRotated(ctx, p.gun || "pistol", handX, handY, aim, p.recoil || 0);
     const pal = suitOf(cosmetics.suit);
     const glove = (x, y, lit) => {
       const gx = Math.round(x);

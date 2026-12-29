@@ -222,6 +222,11 @@ export function createAudio() {
       tone(70, 0.4, "sawtooth", 0.05, 40);
     },
     pickup() { tone(520, 0.08, "triangle", 0.05, 740); },
+    rummage() {
+      burst(0.16, 0.055, 620, 0.7);
+      burst(0.11, 0.04, 1500, 1.1);
+      tone(150, 0.07, "triangle", 0.025, 80);
+    },
     hurt() {
       burst(0.12, 0.16, 300, 0.6);
       tone(110, 0.12, "sawtooth", 0.06, 50);

@@ -809,6 +809,10 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
 }
 
 export function drawBlood(ctx, d, camX, camY) {
+  const fade = d.a == null ? 1 : Math.max(0, Math.min(1, d.a));
+  if (fade <= 0.02) return;
+  ctx.save();
+  ctx.globalAlpha = fade;
   const x = Math.round(d.x - camX);
   const y = Math.round(d.y - camY);
   const kind = d.kind || "floor";
@@ -822,6 +826,7 @@ export function drawBlood(ctx, d, camX, camY) {
     rect(ctx, x, y + h, 2, 2, "#6a1c20");
     rect(ctx, x + 1, y + h + 2, 1, 1, "#7a2428");
     if (seed & 1) rect(ctx, x - 2, y + 3, 1, 2, "#3a0c10");
+    ctx.restore();
     return;
   }
   if (kind === "hand") {
@@ -831,6 +836,7 @@ export function drawBlood(ctx, d, camX, camY) {
     rect(ctx, x + 2, y - 3, 1, 3, "#3a0c10");
     rect(ctx, x + 4, y - 2, 1, 3, "#3a0c10");
     rect(ctx, x + 5, y + 2, 2, 1, "#2a080c");
+    ctx.restore();
     return;
   }
   if (kind === "smear" || kind === "drag") {
@@ -840,6 +846,7 @@ export function drawBlood(ctx, d, camX, camY) {
       rect(ctx, x + i, yy, 1, 2, i % 4 === 0 ? "#2a080c" : "#4a1014");
       if (i % 5 === 0) rect(ctx, x + i, yy - 1, 1, 1, "#5a1418");
     }
+    ctx.restore();
     return;
   }
   if (kind === "splatter") {
@@ -849,6 +856,7 @@ export function drawBlood(ctx, d, camX, camY) {
       const by = y + bits[i][1];
       rect(ctx, bx, by, i % 3 === 0 ? 2 : 1, 1, i % 2 ? "#5a1418" : "#3a0c10");
     }
+    ctx.restore();
     return;
   }
   const w = Math.max(8, Math.round(d.w || 16));
@@ -864,6 +872,7 @@ export function drawBlood(ctx, d, camX, camY) {
   }
   rect(ctx, x - 1, y + 1, 1, 1, "#3a0c10");
   rect(ctx, x + w, y + h - 1, 1, 1, "#2a080c");
+  ctx.restore();
 }
 
 function rgb(c) {

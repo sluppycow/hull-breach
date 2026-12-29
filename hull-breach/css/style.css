@@ -29,8 +29,20 @@ html, body {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: none;
   font-smooth: never;
+}
+
+html, body, canvas, #view, #touch, #touch *, .stick, .stick *, .tbtn, .tbtn *, .knob, .fire-ring {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#view, #touch, .stick, .stick *, .tbtn, .knob, .fire-ring {
+  touch-action: none;
 }
 
 canvas, img, #body-sil, .inv-ico, .stick, .knob, .tbtn, .beacon i, .bar, .bar i, .mag-pips i {
@@ -435,9 +447,9 @@ h2 {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 62px;
-  height: 62px;
-  margin: -31px 0 0 -31px;
+  width: 93px;
+  height: 93px;
+  margin: -46.5px 0 0 -46.5px;
   border: 3px solid #3dcc62;
   border-radius: 50%;
   box-shadow: inset 0 0 0 2px #14301c, 0 0 0 2px #0a1810;
@@ -652,7 +664,7 @@ h2 {
   .tbtn.body { top: calc(86px + var(--safe-t)); }
   .tbtn[data-act="stair-up"] { bottom: calc(118px + var(--safe-b)); }
   .tbtn[data-act="stair-down"] { left: calc(64px + var(--safe-l)); bottom: calc(118px + var(--safe-b)); }
-  .fire-ring { width: 56px; height: 56px; margin: -28px 0 0 -28px; }
+  .fire-ring { width: 84px; height: 84px; margin: -42px 0 0 -42px; }
   #body-sil { width: 72px; height: 128px; }
   .kit-grid { grid-template-columns: 96px 1fr; }
   .inv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
