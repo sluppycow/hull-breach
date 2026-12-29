@@ -132,33 +132,112 @@ export function drawStationBackdrop(ctx, map, camX, camY, viewW, viewH, time) {
   }
 }
 
+function skyHash(x, y) {
+  return (x * 73 + y * 149 + ((x * y) >> 3)) & 255;
+}
+
+function drawMoon(ctx, x, y, r, lit, mid, dark) {
+  for (let py = -r; py <= r; py++) {
+    const span = Math.round(Math.sqrt(Math.max(0, r * r - py * py)));
+    rect(ctx, x - span, y + py, span * 2 + 1, 1, py < -r * 0.25 ? lit : py > r * 0.35 ? dark : mid);
+  }
+  rect(ctx, x - 2, y - 1, 3, 2, dark);
+  rect(ctx, x + 3, y + 2, 2, 2, dark);
+  rect(ctx, x - 4, y + 3, 2, 1, mid);
+  rect(ctx, x + 1, y - 3, 2, 1, lit);
+}
+
 function drawPlanetBackdrop(ctx, map, camX, camY, viewW, viewH, time) {
-  ctx.fillStyle = "#07060c";
-  ctx.fillRect(Math.round(-camX) - 8, Math.round(-camY) - 8, Math.round(viewW + map.pxW), Math.round(viewH + map.pxH));
-  ctx.fillStyle = "#12101a";
-  ctx.fillRect(Math.round(-camX) - 8, Math.round(viewH * 0.42 - camY * 0.2), Math.round(viewW + 40), Math.round(viewH));
-  for (let i = 0; i < 70; i++) {
-    const sx = ((i * 89 + 17) % Math.max(40, map.pxW)) - camX * 0.15;
-    const sy = ((i * 47 + 9) % Math.max(24, map.pxH * 0.45)) - camY * 0.08;
+  // dithered alien sky, no flat color bands
+  rect(ctx, -16, -16, viewW + 32, viewH + 32, "#14101c");
+  for (let y = 0; y < viewH; y += 4) {
+    const t = y / Math.max(1, viewH);
+    const col = t < 0.3 ? "#1a1424" : t < 0.52 ? "#261828" : "#342028";
+    for (let x = (skyHash(Math.floor(camX * 0.04), y) & 7); x < viewW; x += 13) {
+      rect(ctx, x, y, 3, 2, col);
+    }
+  }
+  for (let i = 0; i < 110; i++) {
+    const sx = Math.round(((i * 89 + 17) % Math.max(80, viewW + 40)) - (camX * 0.08) % 40);
+    const sy = Math.round(((i * 47 + 9) % Math.max(40, viewH * 0.55)) - camY * 0.04);
     const tw = (Math.sin(time * 1.4 + i) + 1) * 0.5;
-    ctx.fillStyle = tw > 0.7 ? "#d8d0c0" : "#6a6870";
-    ctx.fillRect(Math.round(sx), Math.round(sy), 1, 1);
+    rect(ctx, sx, sy, tw > 0.82 ? 2 : 1, 1, tw > 0.7 ? "#efe6d4" : "#8a8490");
   }
-  const ridge = -camX * 0.35;
-  for (let i = -2; i < 24; i++) {
-    const rx = Math.round(i * 38 + ridge);
-    const rh = 28 + ((i * 13) % 22);
-    const ry = Math.round(viewH * 0.58 - camY * 0.25);
-    ctx.fillStyle = "#161218";
-    ctx.fillRect(rx, ry - rh, 26, rh + 40);
-    ctx.fillStyle = "#221c22";
-    ctx.fillRect(rx + 4, ry - rh + 4, 8, 6);
-    ctx.fillStyle = "#0c0a10";
-    ctx.fillRect(rx + 16, ry - 8, 10, 18);
+  // nebula as pixel dust, not slabs
+  for (let i = 0; i < 70; i++) {
+    const nx = Math.round(((i * 53 + Math.floor(camX * 0.12)) % (viewW + 30)) - 10);
+    const ny = Math.round(12 + (i * 17) % Math.floor(viewH * 0.38));
+    const col = i % 3 === 0 ? "#3a2048" : i % 3 === 1 ? "#243050" : "#4a2840";
+    rect(ctx, nx, ny, 2 + (i % 3), 1, col);
+    if ((i & 3) === 0) rect(ctx, nx + 2, ny + 1, 2, 1, "#6a3860");
   }
-  ctx.fillStyle = "rgba(48, 40, 36, 0.28)";
-  const fog = Math.round(viewH * 0.62 - camY * 0.1 + Math.sin(time * 0.4) * 3);
-  ctx.fillRect(Math.round(-camX), fog, Math.round(viewW + 20), 16);
+  drawMoon(ctx, Math.round(viewW * 0.72 - camX * 0.06), Math.round(34 - camY * 0.03), 14, "#f2e6cc", "#d0c0a4", "#8a7a68");
+  drawMoon(ctx, Math.round(viewW * 0.86 - camX * 0.04), Math.round(58 - camY * 0.02), 6, "#e8c0b0", "#b09080", "#6a5048");
+
+  const horizon = Math.round(viewH * 0.46);
+  // distant jagged mountains
+  const far = -camX * 0.18;
+  for (let i = -3; i < 36; i++) {
+    const rx = Math.round(i * 28 + far);
+    const peak = 28 + ((i * 17) % 34);
+    for (let s = 0; s < peak; s += 2) {
+      const w = 6 + Math.round((s / peak) * 22);
+      rect(ctx, rx + 14 - (w >> 1), horizon - peak + s, w, 2, s < 4 ? "#5a4a58" : "#2c2434");
+    }
+    rect(ctx, rx + 10, horizon - peak + 6, 4, 2, "#6a5a68");
+  }
+  // mid rock formations with strata
+  const mid = -camX * 0.38;
+  for (let i = -2; i < 26; i++) {
+    const rx = Math.round(i * 40 + mid);
+    const rh = 18 + ((i * 11) % 22);
+    const base = horizon + 16;
+    for (let s = 0; s < rh; s += 2) {
+      const w = 8 + Math.round((s / Math.max(1, rh)) * 18);
+      rect(ctx, rx + 13 - (w >> 1), base - rh + s, w, 2, s < 3 ? "#6a5448" : "#3a2c28");
+    }
+    rect(ctx, rx + 8, base - rh + 6, 6, 1, "#241c18");
+    rect(ctx, rx + 16, base - 8, 5, 6, "#241c1a");
+    if (i % 2 === 0) {
+      rect(ctx, rx + 8, base - rh - 14, 3, 14, "#2c2620");
+      rect(ctx, rx + 6, base - rh - 18, 7, 5, "#4a4034");
+      rect(ctx, rx + 8, base - rh - 16, 2, 1, "#6a5a48");
+    }
+  }
+  // alien plants, fungus, spires in the mid ground
+  const flora = -camX * 0.58;
+  for (let i = -1; i < 34; i++) {
+    const fx = Math.round(i * 26 + flora);
+    const fy = horizon + 34;
+    const kind = i % 4;
+    if (kind === 0) {
+      rect(ctx, fx, fy - 18, 2, 18, "#2e3828");
+      rect(ctx, fx - 5, fy - 20, 12, 3, "#5a6840");
+      rect(ctx, fx - 2, fy - 23, 6, 3, "#8a9860");
+      rect(ctx, fx + 3, fy - 14, 5, 2, "#3a4830");
+    } else if (kind === 1) {
+      rect(ctx, fx, fy - 12, 3, 12, "#3a2830");
+      rect(ctx, fx - 4, fy - 16, 11, 5, "#7a3850");
+      rect(ctx, fx - 1, fy - 18, 5, 3, "#c86878");
+      rect(ctx, fx + 1, fy - 15, 2, 1, "#f0a0a8");
+    } else if (kind === 2) {
+      rect(ctx, fx, fy - 26, 3, 26, "#241e1a");
+      rect(ctx, fx - 2, fy - 32, 7, 7, "#3a3228");
+      rect(ctx, fx, fy - 36, 3, 5, "#5a5044");
+      rect(ctx, fx + 3, fy - 16, 8, 2, "#2a2420");
+    } else {
+      rect(ctx, fx, fy - 10, 9, 10, "#1c2820");
+      rect(ctx, fx + 2, fy - 16, 5, 7, "#345040");
+      rect(ctx, fx + 3, fy - 18, 3, 3, "#6a8860");
+      rect(ctx, fx + 1, fy - 6, 2, 2, "#8a6840");
+    }
+  }
+  const fogY = horizon + 22 + Math.round(Math.sin(time * 0.45) * 2);
+  for (let x = -8; x < viewW + 16; x += 6) {
+    const drift = Math.round(-camX * 0.28) + x;
+    rect(ctx, drift, fogY + ((x * 3) % 4), 4, 1, "#4a3c34");
+    if ((x & 7) === 0) rect(ctx, drift + 1, fogY - 2, 3, 1, "#3a302c");
+  }
 }
 
 function pxHash(tx, ty, px, py) {
@@ -257,66 +336,72 @@ function paintWallPlate(ctx, tx, ty, x, y, n, deep) {
 }
 
 function paintPlanetTile(ctx, map, tx, ty, x, y, tile, n) {
-  if (tile === T.AIR || tile === T.EXIT || tile === T.DOOR || tile === T.LOCKED) {
-    if (tile === T.EXIT) {
-      rect(ctx, x + 6, y + 10, 20, 16, "#243038");
-      rect(ctx, x + 8, y + 12, 16, 4, "#3a6a58");
-    }
-    return;
-  }
+  if (tile === T.AIR || tile === T.EXIT || tile === T.DOOR || tile === T.LOCKED) return;
+  const strata = ["#3a2c24", "#32261e", "#2a201a", "#403228", "#241c18", "#362820"];
   if (tile === T.WALL) {
-    const deep = ty > 0 && tileAt(map, tx, ty - 1) === T.WALL;
-    rect(ctx, x, y, TILE, TILE, deep ? "#14100e" : "#1c1612");
     for (let py = 0; py < TILE; py++) {
-      for (let px = 0; px < TILE; px++) {
-        const g = pxHash(tx, ty, px, py);
-        if ((g & 15) === 0) rect(ctx, x + px, y + py, 1, 1, "#0c0a08");
-        else if ((g & 15) === 5) rect(ctx, x + px, y + py, 1, 1, "#221c18");
-        else if ((g & 31) === 9) rect(ctx, x + px, y + py, 2, 1, "#2a221c");
-      }
+      const wy = ty * TILE + py;
+      const wx = tx * TILE;
+      const wave = Math.round(Math.sin((wx + 8) * 0.035) * 2);
+      const band = strata[Math.floor((wy + wave) / 5) % strata.length];
+      rect(ctx, x, y + py, TILE, 1, band);
     }
-    if ((ty + n) % 3 === 0) rect(ctx, x, y + 10 + (n % 6), TILE, 1, "#1a1410");
-    if (!deep) {
-      rect(ctx, x, y, TILE, 2, "#3a3028");
-      rect(ctx, x + (n % 12), y + 3, 8, 2, "#2a221c");
+    for (let i = 0; i < 7; i++) {
+      const g = pxHash(tx, ty, i * 3, i * 5);
+      const px = g % 28;
+      const py = (g >> 3) % 28;
+      if ((g & 3) === 0) rect(ctx, x + px, y + py, 2, 1, "#6a5440");
+      else if ((g & 3) === 1) rect(ctx, x + px, y + py, 1, 1, "#1a1410");
+      else rect(ctx, x + px, y + py, 1, 2, "#4a3a2c");
     }
-    if (n % 5 === 0) {
-      rect(ctx, x + 6, y + 14, 3, 8, "#0e0c0a");
-      rect(ctx, x + 18, y + 8, 2, 10, "#2c241e");
+    if ((tx + ty) % 4 === 0) {
+      const cx = 6 + ((tx * 5 + ty * 3) % 16);
+      rect(ctx, x + cx, y + 4, 1, 9, "#14100e");
+      rect(ctx, x + cx + 1, y + 9, 3, 1, "#1c1612");
+    }
+    if ((tx * 3 + ty) % 5 === 0) {
+      rect(ctx, x + 8, y + 16, 3, 2, "#7a6450");
+      rect(ctx, x + 9, y + 16, 1, 1, "#a88868");
     }
     return;
   }
   if (tile === T.FLOOR) {
-    rect(ctx, x, y, TILE, TILE, "#1c1612");
-    rect(ctx, x, y, TILE, 2, "#6a5a48");
-    rect(ctx, x, y + 2, TILE, 2, "#3a3028");
-    const lip = (n % 5) - 2;
-    rect(ctx, x, y + 4, TILE, 1, "#2a221c");
-    if (lip > 0) rect(ctx, x + 4, y + 1, 10, 1, "#8a7460");
+    rect(ctx, x, y, TILE, TILE, n % 2 ? "#3a2c24" : "#342820");
+    rect(ctx, x, y, TILE, 1, "#c4a078");
+    rect(ctx, x, y + 1, TILE, 1, "#8a7058");
+    rect(ctx, x, y + 2, TILE, 1, "#5a4638");
     for (let px = 0; px < TILE; px++) {
-      const g = pxHash(tx, ty, px, 6);
-      if ((g & 7) === 0) rect(ctx, x + px, y + 6 + (g % 3), 1, 1, "#2a221c");
-      if ((g & 11) === 3) rect(ctx, x + px, y + 12, 2, 1, "#3a2a22");
+      const g = pxHash(tx, ty, px, 4);
+      if ((g & 3) === 0) rect(ctx, x + px, y + 3, 1, 1, "#6a5440");
+      if ((g & 7) === 2) rect(ctx, x + px, y + 6 + (g % 5), 1, 1, "#241c16");
+      if ((g & 11) === 3) rect(ctx, x + px, y + 12, 2, 1, "#7a6450");
+      if ((g & 15) === 7) rect(ctx, x + px, y + 18, 1, 1, "#8a7860");
     }
     if (n % 4 === 0) {
-      rect(ctx, x + 6, y + 8, 12, 2, "#2a1418");
-      rect(ctx, x + 8, y + 9, 6, 1, "#4a2024");
+      rect(ctx, x + 4, y + 8, 12, 1, "#1a100e");
+      rect(ctx, x + 7, y + 9, 6, 1, "#3a2420");
     }
-    if (n % 6 === 1) rect(ctx, x + 18, y + 5, 6, 3, "#14100e");
-    rect(ctx, x, y + TILE - 3, TILE, 3, "#0c0a08");
+    if (n % 5 === 1) {
+      rect(ctx, x + 12, y + 5, 3, 2, "#6a5844");
+      rect(ctx, x + 13, y + 5, 1, 1, "#a88868");
+      rect(ctx, x + 22, y + 14, 2, 2, "#2a221c");
+    }
+    if (n % 6 === 2) rect(ctx, x + 1, y + 11, 7, 1, "#201814");
+    rect(ctx, x, y + 26, TILE, 6, "#32261e");
     return;
   }
   if (tile === T.STAIR_R || tile === T.STAIR_L) {
-    rect(ctx, x, y, TILE, TILE, "#14100e");
+    rect(ctx, x, y, TILE, TILE, "#2a201a");
     for (let i = 0; i < 4; i++) {
       const step = tile === T.STAIR_R ? i : 3 - i;
       const sx = x + i * 8;
       const sy = y + 24 - step * 8;
-      rect(ctx, sx, sy, 8, 8, "#2a221c");
-      rect(ctx, sx, sy, 8, 2, "#6a5844");
-      rect(ctx, sx + 1, sy + 3, 4, 1, "#3a3028");
-      rect(ctx, sx + 2, sy + 5, 3, 1, "#1a1410");
-      if ((i + n) % 2 === 0) rect(ctx, sx + 5, sy + 2, 2, 1, "#4a3c30");
+      rect(ctx, sx, sy, 8, 8, "#3e3026");
+      rect(ctx, sx, sy, 8, 2, "#c4a078");
+      rect(ctx, sx + 1, sy + 3, 5, 1, "#6a5440");
+      rect(ctx, sx + 2, sy + 5, 3, 1, "#2a2018");
+      rect(ctx, sx + 4, sy + 2, 2, 1, "#8a7058");
+      if ((i + n) % 2 === 0) rect(ctx, sx + 1, sy + 4, 1, 1, "#1a1410");
     }
     return;
   }
@@ -932,5 +1017,298 @@ export function drawTitleScene(ctx, time, w, h) {
     const gy = (i * 29 + 11) % h;
     ctx.fillStyle = i % 3 === 0 ? "rgba(4, 5, 7, 0.55)" : "rgba(18, 16, 14, 0.28)";
     ctx.fillRect(gx, gy, 1, 1);
+  }
+}
+
+function plate(ctx, x, y, w, h, base, hi, lo) {
+  rect(ctx, x, y, w, h, base);
+  rect(ctx, x, y, w, 1, hi);
+  rect(ctx, x, y + h - 1, w, 1, lo);
+  rect(ctx, x, y, 1, h, hi);
+  rect(ctx, x + w - 1, y, 1, h, lo);
+  for (let i = 3; i < w - 3; i += 5) {
+    rect(ctx, x + i, y + 2, 1, 1, hi);
+    if (h > 8) rect(ctx, x + i, y + h - 3, 1, 1, lo);
+  }
+  if (w > 10 && h > 10) {
+    rect(ctx, x + 2, y + Math.floor(h / 2), w - 4, 1, lo);
+  }
+}
+
+function rivets(ctx, x, y, n, step) {
+  for (let i = 0; i < n; i++) {
+    rect(ctx, x + i * step, y, 1, 1, "#d0d6dc");
+    rect(ctx, x + i * step, y + 1, 1, 1, "#4a5560");
+  }
+}
+
+export function drawCrashShip(ctx, x, y, time, breakAmt, burn) {
+  const split = Math.round(breakAmt * 34);
+  const noseX = x - split;
+  const engX = x + 168 + split;
+  const alarm = Math.floor(time * 6) % 2 === 0;
+
+  // nose sensor module
+  plate(ctx, noseX, y + 12, 22, 20, "#3a4650", "#9aa6b0", "#161c22");
+  rect(ctx, noseX + 2, y + 16, 8, 7, "#102028");
+  rect(ctx, noseX + 4, y + 18, 3, 2, "#8ad0dc");
+  rect(ctx, noseX + 12, y + 8, 2, 8, "#6a7680");
+  rect(ctx, noseX + 10, y + 6, 6, 2, "#c8d0d4");
+  rect(ctx, noseX + 14, y + 4, 2, 3, alarm ? "#ff5a48" : "#6a3030");
+  rivets(ctx, noseX + 3, y + 28, 4, 4);
+
+  // command deck
+  plate(ctx, x + 20, y + 6, 46, 32, "#46525c", "#b0bac2", "#1a2228");
+  for (let i = 0; i < 4; i++) {
+    rect(ctx, x + 24 + i * 10, y + 12, 7, 6, "#0c1820");
+    rect(ctx, x + 25 + i * 10, y + 13, 4, 2, (Math.floor(time * 5) + i) % 3 ? "#e0d080" : "#6a5840");
+    rect(ctx, x + 25 + i * 10, y + 16, 3, 1, "#3a5060");
+  }
+  rect(ctx, x + 22, y + 22, 42, 1, "#2a333c");
+  rect(ctx, x + 24, y + 25, 10, 6, "#2c3640");
+  rect(ctx, x + 26, y + 27, 6, 2, "#8a96a2");
+  rivets(ctx, x + 24, y + 8, 8, 5);
+  rect(ctx, x + 40, y + 1, 2, 8, "#8a96a2");
+  rect(ctx, x + 36, y, 10, 2, "#c8d0d4");
+  rect(ctx, x + 52, y + 2, 2, 6, "#6a7680");
+  rect(ctx, x + 50, y + 1, 6, 1, alarm ? "#ff6a40" : "#8a4030");
+
+  // cargo spine with panel seams
+  plate(ctx, x + 64, y + 8, 52, 28, "#3a4650", "#8a96a2", "#141a20");
+  for (let i = 0; i < 5; i++) {
+    plate(ctx, x + 68 + i * 9, y + 12, 8, 16, i % 2 ? "#2c3640" : "#343e48", "#5a6874", "#1a2228");
+  }
+  rect(ctx, x + 70, y + 4, 3, 8, "#8a96a2");
+  rect(ctx, x + 98, y + 2, 2, 10, "#6a7680");
+  rect(ctx, x + 96, y, 6, 2, "#c45a4a");
+  rivets(ctx, x + 68, y + 10, 9, 5);
+
+  // fuel tanks
+  plate(ctx, x + 114, y + 10, 22, 24, "#4a4034", "#8a7860", "#221c16");
+  rect(ctx, x + 118, y + 14, 6, 14, "#2a241c");
+  rect(ctx, x + 126, y + 14, 6, 14, "#2a241c");
+  rect(ctx, x + 119, y + 16, 4, 2, "#c4a060");
+  rect(ctx, x + 127, y + 16, 4, 2, "#c4a060");
+
+  // reactor collar
+  plate(ctx, x + 134, y + 4, 36, 34, "#4a4038", "#9a8870", "#1c1612");
+  rect(ctx, x + 140, y + 10, 24, 20, "#120e0c");
+  rect(ctx, x + 144, y + 14, 16, 12, burn ? "#d06028" : "#6a3020");
+  rect(ctx, x + 148, y + 17, 8, 6, burn ? "#ffd090" : "#8a4030");
+  rivets(ctx, x + 138, y + 6, 6, 5);
+  if (burn && alarm) rect(ctx, x + 146, y + 12, 4, 2, "#fff0c0");
+
+  // engine block and twin thrusters
+  plate(ctx, engX, y + 8, 40, 28, "#343e48", "#8a96a2", "#10161c");
+  rect(ctx, engX + 4, y + 12, 12, 16, "#1a2228");
+  rect(ctx, engX + 20, y + 12, 12, 16, "#1a2228");
+  rect(ctx, engX + 6, y + 14, 8, 4, "#0c1014");
+  rect(ctx, engX + 22, y + 14, 8, 4, "#0c1014");
+  const flame = 10 + (Math.floor(time * 18) % 6);
+  rect(ctx, engX + 36, y + 14, flame, 5, "#ffb060");
+  rect(ctx, engX + 36, y + 22, flame - 2, 5, "#ff6a30");
+  rect(ctx, engX + 36, y + 15, 4, 2, "#fff4d0");
+  rect(ctx, engX + 36, y + 23, 3, 2, "#ffe0a0");
+  rivets(ctx, engX + 4, y + 10, 6, 5);
+
+  // belly struts and scorch
+  rect(ctx, x + 36, y + 36, 3, 8, "#5a4638");
+  rect(ctx, x + 90, y + 34, 3, 10, "#4a3c30");
+  rect(ctx, x + 150, y + 36, 3, 8, "#5a4638");
+  rect(ctx, x + 72, y + 28, 18, 4, "#2a1814");
+  rect(ctx, x + 76, y + 30, 10, 2, "#6a3020");
+  rect(ctx, x + 28, y + 30, 8, 3, "#3a241c");
+
+  if (breakAmt > 0.12) {
+    rect(ctx, x + 18, y + 16, split + 6, 2, "#c5ced6");
+    rect(ctx, x + 18, y + 22, split + 4, 1, "#6a7680");
+    rect(ctx, x + 18, y + 26, split + 2, 1, "#3a444e");
+    rect(ctx, x + 164, y + 18, split + 4, 2, "#8a96a2");
+    rect(ctx, x + 42, y + 34, 2, 10, "#8a7058");
+    if (alarm) {
+      rect(ctx, x + 20, y + 18, 2, 2, "#ffe08a");
+      rect(ctx, x + 166, y + 20, 2, 2, "#d8f0ff");
+    }
+  }
+}
+
+function drawPlanetDisk(ctx, x, y, r) {
+  for (let py = -r; py <= r; py++) {
+    const span = Math.round(Math.sqrt(Math.max(0, r * r - py * py)));
+    const band = py < -r * 0.3 ? "#8a5844" : py < r * 0.15 ? "#6a4034" : "#3a2824";
+    rect(ctx, x - span, y + py, span * 2 + 1, 1, band);
+    if ((py & 3) === 0 && span > 4) rect(ctx, x - span + 3, y + py, Math.max(2, span - 6), 1, py < 0 ? "#a07058" : "#2a1c18");
+  }
+  rect(ctx, x - 6, y - 4, 8, 2, "#c8a080");
+  rect(ctx, x + 4, y + 6, 6, 2, "#2a1c18");
+}
+
+function drawSpaceBackdrop(ctx, time, viewW, viewH, planetR) {
+  rect(ctx, -10, -10, viewW + 20, viewH + 20, "#06050c");
+  for (let y = 0; y < viewH; y += 4) {
+    for (let x = (y & 7); x < viewW; x += 11) {
+      if ((skyHash(x, y) & 7) === 0) rect(ctx, x, y, 2, 1, "#12101a");
+    }
+  }
+  for (let i = 0; i < 80; i++) {
+    const sx = (i * 97 + Math.floor(time * (3 + (i % 3)))) % viewW;
+    const sy = (i * 53 + 11) % Math.floor(viewH * 0.82);
+    rect(ctx, sx, sy, i % 6 === 0 ? 2 : 1, 1, i % 4 === 0 ? "#efe6d4" : "#7a7884");
+  }
+  for (let i = 0; i < 48; i++) {
+    const nx = (i * 47 + Math.floor(time * 5)) % viewW;
+    const ny = 16 + (i * 19) % 90;
+    rect(ctx, nx, ny, 2 + (i % 3), 1, i % 2 ? "#3a2048" : "#243858");
+    if ((i & 3) === 0) rect(ctx, nx + 2, ny + 1, 3, 1, "#5a3060");
+  }
+  for (let i = 0; i < 10; i++) {
+    const nx = 40 + i * 70 + Math.floor(time * 3);
+    const ny = 28 + (i * 13) % 50;
+    rect(ctx, nx % viewW, ny, 18, 3, i % 2 ? "#2a1838" : "#1c2840");
+    rect(ctx, (nx + 4) % viewW, ny + 2, 10, 2, i % 2 ? "#4a2860" : "#2a4060");
+  }
+  drawPlanetDisk(ctx, Math.round(viewW * 0.72), Math.round(viewH * 0.62), planetR);
+}
+
+function drawReentryBackdrop(ctx, time, viewW, viewH) {
+  rect(ctx, -10, -10, viewW + 20, viewH + 20, "#2a1424");
+  for (let i = 0; i < 90; i++) {
+    const x = (i * 67 + Math.floor(time * 18) + (i * i) % 40) % viewW;
+    const y = (i * 29 + Math.floor(time * 10)) % viewH;
+    const col = y < viewH * 0.4 ? "#3a2038" : y < viewH * 0.7 ? "#5a3034" : "#7a4034";
+    rect(ctx, x, y, 3 + (i % 4), 2, col);
+  }
+  for (let i = 0; i < 28; i++) {
+    const sx = (i * 53 + Math.floor(time * 36)) % viewW;
+    rect(ctx, sx, 8 + (i * 17) % 46, 1, 1, "#f0e0c8");
+  }
+  for (let i = 0; i < 18; i++) {
+    const cx = (i * 73 + Math.floor(time * 28)) % (viewW + 24) - 12;
+    const cy = 36 + (i * 19) % 90;
+    rect(ctx, cx, cy, 16, 3, "#8a4838");
+    rect(ctx, cx + 4, cy - 2, 10, 2, "#c87850");
+    rect(ctx, cx + 6, cy + 3, 8, 2, "#6a3830");
+  }
+}
+
+function drawImpactTerrain(ctx, viewW, viewH, time) {
+  const ground = Math.round(viewH * 0.68);
+  // distant ridge
+  for (let i = -1; i < 20; i++) {
+    const rx = i * 48;
+    const rh = 16 + ((i * 9) % 18);
+    rect(ctx, rx, ground - 28 - rh, 40, rh + 8, "#1c1618");
+    rect(ctx, rx + 8, ground - 28 - rh + 3, 10, 2, "#2c2428");
+  }
+  for (let x = -8; x < viewW + 8; x += 4) {
+    const h = 10 + ((x * 7) % 16);
+    rect(ctx, x, ground - h, 4, h + 2, "#2e241c");
+    rect(ctx, x, ground - h, 4, 2, "#6a5440");
+    if ((x & 7) === 0) rect(ctx, x + 1, ground - h + 4, 2, 1, "#3a2c24");
+  }
+  rect(ctx, -8, ground, viewW + 16, viewH - ground + 10, "#2e241c");
+  for (let y = ground + 3; y < viewH; y += 5) {
+    const wave = Math.round(Math.sin(y * 0.2) * 2);
+    rect(ctx, -8, y + wave, viewW + 16, 2, (y & 8) ? "#3a2c24" : "#241c16");
+    for (let x = (y * 3) % 17; x < viewW; x += 19) {
+      rect(ctx, x, y + 1, 2, 1, "#6a5440");
+      if ((x + y) % 3 === 0) rect(ctx, x + 6, y + 2, 1, 1, "#1a1410");
+    }
+  }
+  // alien scrub
+  for (let i = 0; i < 8; i++) {
+    const fx = 20 + i * 90;
+    rect(ctx, fx, ground - 16, 2, 16, "#2a3024");
+    rect(ctx, fx - 3, ground - 18, 8, 3, "#5a6840");
+  }
+  return ground;
+}
+
+export function drawCrashScene(ctx, t, time, viewW, viewH) {
+  const impacting = t > 5.8 && t < 7.4;
+  const shakeAmt = t > 2.0 && t < 7.3 ? (impacting ? 7 : t > 3.6 ? 4 : 2) : 0;
+  const shakeX = shakeAmt ? Math.round(Math.sin(time * 46) * shakeAmt) : 0;
+  const shakeY = shakeAmt ? Math.round(Math.cos(time * 39) * Math.max(1, shakeAmt - 2)) : 0;
+  ctx.save();
+  ctx.translate(shakeX, shakeY);
+  ctx.imageSmoothingEnabled = false;
+
+  const planetR = t < 3.6 ? 28 : t < 5.6 ? 28 + Math.round((t - 3.6) * 18) : 70;
+  if (t < 3.6) drawSpaceBackdrop(ctx, time, viewW, viewH, planetR);
+  else if (t < 5.7) {
+    drawReentryBackdrop(ctx, time, viewW, viewH);
+    drawPlanetDisk(ctx, Math.round(viewW * 0.7), Math.round(viewH * 0.78), planetR);
+  } else {
+    rect(ctx, -10, -10, viewW + 20, viewH + 20, "#241820");
+    for (let i = 0; i < 40; i++) {
+      const x = (i * 71 + 9) % viewW;
+      const y = (i * 37) % Math.floor(viewH * 0.5);
+      rect(ctx, x, y, 2, 1, i % 2 ? "#3a2830" : "#4a3030");
+    }
+    for (let i = 0; i < 24; i++) rect(ctx, (i * 89) % viewW, 10 + (i * 23) % 70, 1, 1, "#e8d8c0");
+    drawImpactTerrain(ctx, viewW, viewH, time);
+  }
+
+  const breakAmt = t < 2.1 ? 0 : Math.min(1, (t - 2.1) / 1.5);
+  const burn = t > 3.5;
+  let shipX = Math.round(viewW * 0.14);
+  let shipY = Math.round(viewH * 0.32);
+  if (t > 3.5 && t < 5.7) {
+    shipY += Math.round((t - 3.5) * 16);
+    shipX += Math.round((t - 3.5) * 12);
+  }
+  const ground = Math.round(viewH * 0.68);
+  if (t >= 5.7) {
+    shipX = Math.round(viewW * 0.22);
+    shipY = Math.min(ground - 44, Math.round(viewH * 0.28 + (t - 5.7) * 170));
+  }
+
+  if (t > 3.4) {
+    for (let i = 0; i < 20; i++) {
+      const tx = shipX - 10 - i * 8;
+      const ty = shipY + 16 + ((i * 3 + Math.floor(time * 22)) % 8);
+      rect(ctx, tx, ty, 6, 2, i % 2 ? "#6a6058" : "#3a3430");
+      if (i % 3 === 0) rect(ctx, tx + 2, ty - 2, 2, 2, "#ffb060");
+      if (i % 4 === 0) rect(ctx, tx + 1, ty + 2, 1, 1, "#ffe0a0");
+    }
+    rect(ctx, shipX - 8, shipY + 10, 12, 26, "#ff8a40");
+    rect(ctx, shipX - 4, shipY + 14, 6, 16, "#ffe0a0");
+    rect(ctx, shipX - 2, shipY + 18, 3, 8, "#fff6d8");
+  }
+
+  drawCrashShip(ctx, shipX, shipY, time, breakAmt, burn);
+
+  if (t < 2.5 && Math.floor(time * 5) % 2 === 0) {
+    rect(ctx, shipX + 36, shipY + 2, 6, 3, "#ff4a3a");
+    rect(ctx, shipX + 140, shipY, 6, 3, "#ff4a3a");
+  }
+  if (t > 1.1 && t < 5.4) {
+    rect(ctx, shipX + 78, shipY + 30, 4, 6 + (Math.floor(time * 12) % 4), "#ff6a30");
+    rect(ctx, shipX + 80, shipY + 28, 2, 3, "#ffe0a0");
+  }
+
+  if (t > 6.15) {
+    for (let i = 0; i < 26; i++) {
+      const dx = shipX - 30 + i * 12;
+      const dy = ground - 6 - ((i * 5 + Math.floor((t - 6.15) * 28)) % 22);
+      rect(ctx, dx, dy, 3, 2, i % 2 ? "#6a5844" : "#3a3028");
+      if (i % 3 === 0) rect(ctx, dx + 1, dy - 2, 2, 2, "#8a7860");
+    }
+    for (let i = 0; i < 12; i++) {
+      rect(ctx, shipX + 10 + i * 16, ground - 14 - (i % 3) * 5, 10, 3, "#5a5048");
+      rect(ctx, shipX + 12 + i * 16, ground - 16 - (i % 3) * 5, 4, 2, "#8a96a2");
+    }
+    const dust = Math.min(18, Math.round((t - 6.15) * 16));
+    for (let i = 0; i < 14; i++) {
+      rect(ctx, shipX - 10 + i * 14, ground - 8 - dust + (i % 3), 8, 3, "#6a6054");
+    }
+  }
+
+  ctx.restore();
+
+  if (t > 7.4) {
+    const fade = Math.min(1, (t - 7.4) / 0.9);
+    ctx.fillStyle = `rgba(2, 2, 4, ${fade})`;
+    ctx.fillRect(0, 0, viewW, viewH);
   }
 }

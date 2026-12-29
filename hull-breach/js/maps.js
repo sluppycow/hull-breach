@@ -230,6 +230,14 @@ function parseDeck(def) {
           tile = T.AIR;
           pickups.push({ kind: "fuel", x: cx, y: stand - 14, taken: false });
           break;
+        case "9":
+          tile = T.AIR;
+          monsters.push({ type: "crawler", x: cx, y: stand });
+          break;
+        case "0":
+          tile = T.AIR;
+          monsters.push({ type: "spire", x: cx, y: stand });
+          break;
         default:
           throw new Error(`${def.id} bad glyph ${ch} at ${x},${y}`);
       }
@@ -252,13 +260,16 @@ function parseDeck(def) {
 
   if (!def.outdoor) scatterDressing(def, tiles, props, w, h);
   else {
-    props.push({ kind: "wreck", x: spawn.x + 36, y: spawn.y });
-    props.push({ kind: "pod", x: spawn.x + 78, y: spawn.y });
-    for (let x = 8; x < w - 4; x += 7) {
+    props.push({ kind: "wreck", x: spawn.x + 176, y: spawn.y });
+    props.push({ kind: "pod", x: 7 * TILE + 16, y: spawn.y });
+    let floraI = 0;
+    for (let x = 14; x < w - 4; x += 6) {
       let floor = -1;
       for (let y = 0; y < h; y++) if (tiles[y][x] === T.FLOOR) { floor = y; break; }
       if (floor < 1) continue;
-      props.push({ kind: "rock", x: x * TILE + 16, y: floor * TILE });
+      const kind = floraI % 3 === 0 ? "spire" : floraI % 3 === 1 ? "fungus" : "rock";
+      floraI++;
+      props.push({ kind, x: x * TILE + 16, y: floor * TILE });
     }
   }
 
@@ -455,10 +466,10 @@ function planetRows() {
   put(10, "*");
   const fuels = [12, 14, 24, 28, 38, 50, 54, 66, 72, 84];
   for (const x of fuels) put(x, "F");
-  put(22, "6");
-  put(40, "2");
-  put(52, "8");
-  put(70, "6");
+  put(22, "9");
+  put(40, "0");
+  put(52, "9");
+  put(70, "0");
   put(33, "A");
   put(60, "M");
   put(80, "S");

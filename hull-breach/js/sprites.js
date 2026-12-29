@@ -1028,6 +1028,12 @@ function drawMeatPerson(ctx, m, time, spec) {
 
   // legs: one continuous meat column from hip to foot, torn suit only as scraps
   const legSwing = spec.quad ? swing * 3 : swing * 2;
+  if (spec.manyLegs && !m.ceil) {
+    meatLimb(buf, hipX - 12, hipY + 1, hipX - 22 - legSwing, feet - 2, spec.legR - 0.3, spec.legR - 0.8, flesh, seed + 40);
+    meatLimb(buf, hipX + 14, hipY + 2, hipX + 24 + legSwing, feet - 1, spec.legR - 0.2, spec.legR - 0.7, raw, seed + 41);
+    meatDisk(buf, hipX - 22 - legSwing, feet - 1, spec.legR, flesh, seed + 42);
+    meatDisk(buf, hipX + 24 + legSwing, feet - 1, spec.legR + 0.3, raw, seed + 43);
+  }
   if (!m.ceil) {
     meatLimb(buf, hipX - 4, hipY, hipX - 6 - legSwing, feet - 2, spec.legR, spec.legR - 0.6, flesh, seed + 1);
     meatLimb(buf, hipX + 5, hipY, hipX + 7 + legSwing, feet - 1, spec.legR, spec.legR - 0.4, flesh, seed + 2);
@@ -1090,6 +1096,13 @@ function drawMeatPerson(ctx, m, time, spec) {
   if (spec.extraHead) {
     meatMass(buf, headX - 12, headY + 6, 5, 6, flesh, seed + 30);
     put(buf, Math.round(headX - 11), Math.round(headY + 5), spec.eye);
+  }
+  if (spec.crown) {
+    meatLimb(buf, headX, headY - spec.headR + 1, headX + 1, headY - spec.headR - 18, 2.6, 1.5, flesh, seed + 50);
+    meatMass(buf, headX + 1, headY - spec.headR - 20, 5.5, 6.5, raw, seed + 51);
+    put(buf, Math.round(headX), Math.round(headY - spec.headR - 21), spec.eye);
+    put(buf, Math.round(headX + 3), Math.round(headY - spec.headR - 20), "#1a100c");
+    dripAt(buf, headX + 2, headY - spec.headR - 14, drip, raw[3], raw[1]);
   }
 
   monsterBlit(ctx, m, key, buf, ox, m.ceil ? 6 : feet);
@@ -1154,6 +1167,24 @@ function drawLeech(ctx, m, time) {
   });
 }
 
+function drawCrawler(ctx, m, time) {
+  drawMeatPerson(ctx, m, time, {
+    key: "crawler12b", bw: 176, bh: 96, ox: 82, feet: 88,
+    hip: 16, chest: 8, neck: 8, torsoR: 11, legR: 3.1, armR: 2.7, headR: 6.4,
+    lean: 12, burst: 6, headBurst: 5, jawW: 9, eye: "#f0d0a0", quad: true, crouch: true, manyLegs: true,
+    flesh: ["#1c1610", "#3e3424", "#6e5c40", "#9a8060"], raw: ["#2a1014", "#5a2028", "#8a3040", "#c45058"], suit: ["#2a2820", "#4a4638", "#6a6450"],
+  });
+}
+
+function drawSpire(ctx, m, time) {
+  drawMeatPerson(ctx, m, time, {
+    key: "spire12b", bw: 140, bh: 156, ox: 62, feet: 148,
+    hip: 52, chest: 24, neck: 18, torsoR: 6.5, legR: 3.2, armR: 3, headR: 7.5,
+    lean: 0, burst: 4, headBurst: 5, jawW: 6, eye: "#e8f0c8", longArm: true, splitJaw: true, crown: true,
+    flesh: ["#121610", "#2a3424", "#4a5c3c", "#6e8054"], raw: ["#241018", "#4a2030", "#7a3048", "#b45068"], suit: SUIT_DARK,
+  });
+}
+
 function drawSplitjaw(ctx, m, time) {
   drawMeatPerson(ctx, m, time, {
     key: "jaw11", bw: 140, bh: 120, ox: 60, feet: 112,
@@ -1170,6 +1201,8 @@ export function drawMonster(ctx, m, time) {
   else if (m.type === "hound") drawHound(ctx, m, time);
   else if (m.type === "leech") drawLeech(ctx, m, time);
   else if (m.type === "splitjaw") drawSplitjaw(ctx, m, time);
+  else if (m.type === "crawler") drawCrawler(ctx, m, time);
+  else if (m.type === "spire") drawSpire(ctx, m, time);
   else drawHusk(ctx, m, time);
 }
 
@@ -1202,6 +1235,19 @@ export function eyePoints(m) {
     return [
       { x: m.x + face * 6, y: m.y - 66 },
       { x: m.x + face * 9, y: m.y - 65 },
+    ];
+  }
+  if (m.type === "crawler") {
+    return [
+      { x: m.x + face * 18, y: m.y - 38 },
+      { x: m.x + face * 21, y: m.y - 38 },
+    ];
+  }
+  if (m.type === "spire") {
+    return [
+      { x: m.x + face * 5, y: m.y - 108 },
+      { x: m.x + face * 8, y: m.y - 107 },
+      { x: m.x + face * 4, y: m.y - 132 },
     ];
   }
   if (m.type === "fused") {
@@ -1497,32 +1543,122 @@ export function drawProp(ctx, prop, time) {
     return;
   }
   if (prop.kind === "rock") {
-    rect(ctx, x - 14, y - 16, 28, 16, "#1a1614");
-    rect(ctx, x - 12, y - 22, 16, 8, "#2a2420");
-    rect(ctx, x - 10, y - 20, 8, 3, "#3a342c");
-    rect(ctx, x + 2, y - 12, 10, 8, "#241e1a");
-    rect(ctx, x - 8, y - 8, 4, 2, "#4a4034");
-    rect(ctx, x + 6, y - 6, 3, 2, "#12100e");
+    rect(ctx, x - 12, y - 10, 22, 10, "#2a221c");
+    rect(ctx, x - 8, y - 16, 14, 8, "#3a2e26");
+    rect(ctx, x - 4, y - 20, 8, 5, "#4a3c30");
+    rect(ctx, x - 6, y - 18, 4, 2, "#6a5844");
+    rect(ctx, x + 4, y - 12, 8, 6, "#241c18");
+    rect(ctx, x - 10, y - 6, 3, 2, "#1a1410");
+    rect(ctx, x + 2, y - 8, 2, 1, "#8a7058");
     return;
   }
   if (prop.kind === "wreck") {
-    rect(ctx, x - 46, y - 28, 92, 28, "#141a20");
-    rect(ctx, x - 42, y - 24, 54, 12, "#2c3640");
-    rect(ctx, x - 38, y - 22, 20, 3, "#4a5560");
-    rect(ctx, x + 10, y - 20, 22, 8, "#3a241c");
-    rect(ctx, x - 28, y - 36, 16, 10, "#243038");
-    rect(ctx, x + 24, y - 14, 12, 6, "#6a3030");
-    rect(ctx, x - 8, y - 18, 6, 6, "#8a3030");
-    rect(ctx, x - 44, y - 4, 86, 3, "#0c1014");
-    rect(ctx, x + 30, y - 32, 4, 18, "#1c242c");
+    const flicker = Math.floor(time * 10) % 2;
+    // buried nose
+    rect(ctx, x - 168, y - 24, 36, 20, "#3a4650");
+    rect(ctx, x - 164, y - 20, 28, 4, "#8a96a2");
+    rect(ctx, x - 160, y - 16, 10, 7, "#102028");
+    rect(ctx, x - 158, y - 14, 4, 2, "#7ec8d8");
+    rect(ctx, x - 148, y - 28, 2, 8, "#6a7680");
+    // command hull, cracked open
+    rect(ctx, x - 128, y - 52, 78, 46, "#3a4650");
+    rect(ctx, x - 124, y - 48, 70, 6, "#9aa6b0");
+    rect(ctx, x - 124, y - 40, 70, 1, "#1c242c");
+    for (let i = 0; i < 4; i++) {
+      rect(ctx, x - 120 + i * 14, y - 36, 9, 7, "#102028");
+      rect(ctx, x - 118 + i * 14, y - 34, 4, 2, i === 2 ? "#1a100c" : "#d8c878");
+    }
+    for (let i = 0; i < 10; i++) rect(ctx, x - 122 + i * 7, y - 46, 1, 1, "#d0d6dc");
+    rect(ctx, x - 70, y - 44, 8, 28, "#1a1410");
+    rect(ctx, x - 66, y - 40, 2, 20, "#8a96a2");
+    // cargo spine torn open, girders showing
+    rect(ctx, x - 46, y - 46, 64, 40, "#343e48");
+    rect(ctx, x - 42, y - 42, 24, 5, "#7a8894");
+    for (let i = 0; i < 4; i++) {
+      rect(ctx, x - 40 + i * 12, y - 34, 9, 18, i % 2 ? "#2c3640" : "#3a4650");
+      rect(ctx, x - 38 + i * 12, y - 32, 5, 1, "#5a6874");
+    }
+    rect(ctx, x - 8, y - 38, 22, 24, "#120e0c");
+    rect(ctx, x - 4, y - 34, 2, 22, "#c5ced6");
+    rect(ctx, x + 4, y - 28, 16, 2, "#8a96a2");
+    rect(ctx, x + 10, y - 40, 2, 30, "#6a7680");
+    // fuel tank and reactor
+    rect(ctx, x + 22, y - 50, 28, 42, "#4a4034");
+    rect(ctx, x + 26, y - 46, 8, 28, "#2a241c");
+    rect(ctx, x + 38, y - 46, 8, 28, "#2a241c");
+    rect(ctx, x + 27, y - 42, 6, 2, "#c4a060");
+    rect(ctx, x + 54, y - 56, 46, 48, "#4a4038");
+    rect(ctx, x + 58, y - 52, 38, 4, "#9a8870");
+    rect(ctx, x + 62, y - 44, 28, 24, "#120e0c");
+    rect(ctx, x + 68, y - 38, 16, 12, flicker ? "#d06028" : "#6a3020");
+    rect(ctx, x + 72, y - 34, 8, 5, flicker ? "#ffd090" : "#8a4030");
+    // engine chunk thrown clear
+    rect(ctx, x + 106, y - 32, 48, 28, "#2c3640");
+    rect(ctx, x + 110, y - 28, 40, 4, "#7a8894");
+    rect(ctx, x + 114, y - 22, 12, 14, "#141a20");
+    rect(ctx, x + 132, y - 22, 12, 14, "#141a20");
+    rect(ctx, x + 146, y - 18, 10, 8, "#3a241c");
+    rect(ctx, x + 150, y - 16, 6, 3, flicker ? "#ff8a40" : "#6a3020");
+    // dirt berm and scattered plates
+    rect(ctx, x - 150, y - 8, 300, 8, "#1a1410");
+    rect(ctx, x - 90, y - 10, 16, 5, "#3a3028");
+    rect(ctx, x + 20, y - 8, 12, 4, "#4a4038");
+    rect(ctx, x + 88, y - 12, 10, 6, "#2a333c");
+    rect(ctx, x - 40, y - 6, 8, 3, "#5a4838");
+    rect(ctx, x + 60, y - 7, 6, 3, "#6a7680");
+    // fires, smoke, sparks
+    rect(ctx, x - 96, y - 62, 4, 10 + flicker * 3, "#ff6a30");
+    rect(ctx, x - 95, y - 66, 2, 4, "#ffe0a0");
+    rect(ctx, x + 70, y - 66, 3, 8 + flicker * 2, "#ff8a40");
+    rect(ctx, x + 118, y - 40, 3, 6 + flicker * 2, "#ff6a30");
+    const smoke = 8 + (Math.floor(time * 7) % 10);
+    rect(ctx, x - 94, y - 70 - smoke, 3, smoke, "#5a5854");
+    rect(ctx, x - 92, y - 74 - smoke, 2, 4, "#3a3834");
+    rect(ctx, x + 71, y - 70 - smoke, 2, smoke, "#4a4844");
+    rect(ctx, x + 119, y - 44 - (smoke >> 1), 2, smoke >> 1, "#5a5854");
+    if (flicker) {
+      rect(ctx, x - 2, y - 30, 2, 2, "#d8f0ff");
+      rect(ctx, x + 8, y - 24, 1, 3, "#ffe08a");
+      rect(ctx, x + 16, y - 36, 2, 1, "#fff6d0");
+    }
     return;
   }
   if (prop.kind === "pod") {
-    rect(ctx, x - 16, y - 28, 32, 28, "#243038");
-    rect(ctx, x - 12, y - 24, 24, 10, "#1a2830");
-    rect(ctx, x - 8, y - 22, 8, 6, "#3a6a58");
-    rect(ctx, x - 14, y - 6, 28, 4, "#3a444e");
-    rect(ctx, x - 4, y - 30, 8, 3, "#8a96a2");
+    rect(ctx, x - 24, y - 42, 48, 40, "#2c3840");
+    rect(ctx, x - 20, y - 38, 40, 6, "#8a96a2");
+    rect(ctx, x - 20, y - 30, 40, 1, "#1a2228");
+    rect(ctx, x - 16, y - 28, 32, 14, "#102028");
+    rect(ctx, x - 10, y - 24, 12, 7, "#2a6a52");
+    rect(ctx, x - 7, y - 22, 5, 3, "#b8f0d0");
+    rect(ctx, x + 8, y - 24, 6, 6, "#1a2830");
+    rect(ctx, x + 9, y - 22, 3, 2, "#d8c878");
+    for (let i = 0; i < 6; i++) rect(ctx, x - 18 + i * 6, y - 36, 1, 1, "#d0d6dc");
+    rect(ctx, x - 22, y - 6, 44, 5, "#4a5560");
+    rect(ctx, x - 8, y - 46, 16, 5, "#6a7680");
+    rect(ctx, x - 4, y - 48, 8, 2, "#c8d0d4");
+    rect(ctx, x + 16, y - 34, 3, 10, "#c45a4a");
+    rect(ctx, x - 18, y - 16, 10, 2, "#c8b090");
+    rect(ctx, x - 6, y - 12, 12, 2, "#3a8a68");
+    return;
+  }
+  if (prop.kind === "fungus") {
+    rect(ctx, x - 1, y - 14, 3, 14, "#3a2830");
+    rect(ctx, x - 7, y - 18, 15, 5, "#7a3850");
+    rect(ctx, x - 3, y - 21, 7, 3, "#d07080");
+    rect(ctx, x - 1, y - 19, 2, 1, "#f0b0b4");
+    rect(ctx, x + 7, y - 9, 2, 9, "#2e3828");
+    rect(ctx, x + 4, y - 12, 9, 4, "#5a6840");
+    rect(ctx, x + 6, y - 14, 4, 2, "#8a9860");
+    return;
+  }
+  if (prop.kind === "spire") {
+    rect(ctx, x - 3, y - 34, 5, 34, "#241e1a");
+    rect(ctx, x - 2, y - 34, 1, 34, "#3a3228");
+    rect(ctx, x - 5, y - 42, 9, 9, "#3a3228");
+    rect(ctx, x - 2, y - 48, 4, 7, "#5a5044");
+    rect(ctx, x - 1, y - 46, 2, 2, "#8a7860");
+    rect(ctx, x + 2, y - 20, 9, 2, "#2a2420");
+    rect(ctx, x - 8, y - 14, 6, 2, "#2a2420");
     return;
   }
 }
