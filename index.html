@@ -18,15 +18,15 @@
       <div class="hud-top">
         <div class="hud-block vitals">
           <div class="vitals-head">
-            <span class="hud-label">VITALS // ECG</span>
+            <span class="hud-label">VITALS</span>
             <span id="deck-name">DECK 01</span>
           </div>
           <div class="vitals-row">
-            <canvas id="ecg" width="92" height="18" aria-hidden="true"></canvas>
+            <canvas id="ecg" width="72" height="28" aria-hidden="true"></canvas>
             <div class="vital-bars">
-              <div class="vital-line"><span>HP</span><div class="bar hp"><i id="hp-fill"></i></div><b id="hp-read">100</b></div>
-              <div class="vital-line"><span>O2</span><div class="bar stam"><i id="stam-fill"></i></div><b id="o2-read">100</b></div>
-              <div class="vital-line"><span>ARM</span><div class="bar arm"><i id="arm-fill"></i></div><b id="arm-read">42</b></div>
+              <div class="vital-line"><canvas class="pico" data-ico="heart" width="11" height="11" aria-hidden="true"></canvas><span>HP</span><div class="bar hp"><i id="hp-fill"></i></div><b id="hp-read">100</b></div>
+              <div class="vital-line"><canvas class="pico" data-ico="o2" width="11" height="11" aria-hidden="true"></canvas><span>O2</span><div class="bar stam"><i id="stam-fill"></i></div><b id="o2-read">100</b></div>
+              <div class="vital-line"><canvas class="pico" data-ico="armor" width="11" height="11" aria-hidden="true"></canvas><span>ARM</span><div class="bar arm"><i id="arm-fill"></i></div><b id="arm-read">42</b></div>
             </div>
           </div>
           <div id="objective">Find the docking keycard</div>
@@ -34,13 +34,15 @@
         <div class="hud-block hud-right">
           <div class="weapon-row">
             <canvas id="gun-icon" width="72" height="24" aria-hidden="true"></canvas>
-            <div id="weapon-name">MK-4 SECURITY PISTOL</div>
+            <div class="weapon-meta">
+              <div id="weapon-name">MK-4 SECURITY PISTOL</div>
+              <canvas id="ammo-pix" width="88" height="18" aria-hidden="true"></canvas>
+              <div id="ammo-read" class="ammo-fallback">8 / 16</div>
+            </div>
           </div>
-          <div id="ammo-read">8 / 16</div>
           <div id="mag-pips" class="mag-pips" aria-hidden="true"></div>
-          <div class="bat-line"><span>LIGHT BAT</span><div class="bar bat"><i id="bat-fill"></i></div><b id="bat-read">100</b></div>
-          <div id="scrap-read">SCRAP 0</div>
-          <div id="kit-read">MED 0</div>
+          <div class="bat-line"><canvas class="pico" data-ico="battery" width="11" height="11" aria-hidden="true"></canvas><span>BAT</span><div class="bar bat"><i id="bat-fill"></i></div><b id="bat-read">100</b></div>
+          <div class="loot-line"><span class="loot-chip"><canvas class="pico" data-ico="gear" width="11" height="11" aria-hidden="true"></canvas><b id="scrap-read">0</b></span><span class="loot-chip"><canvas class="pico" data-ico="med" width="11" height="11" aria-hidden="true"></canvas><b id="kit-read">0</b></span></div>
           <div id="reload-wrap" class="hidden"><span>RELOAD</span><i id="reload-fill"></i></div>
         </div>
       </div>
@@ -50,16 +52,17 @@
 
     <div id="touch" class="hidden" aria-hidden="true">
       <div id="stick-move" class="stick"><div class="knob"></div><span>MOVE</span></div>
-      <button type="button" class="tbtn crouch" data-act="crouch">CROUCH</button>
-      <div id="stick-aim" class="stick aim"><div class="knob"></div><span>AIM/FIRE</span></div>
-      <button type="button" class="tbtn fire" data-act="fire">FIRE</button>
-      <button type="button" class="tbtn" data-act="reload">RELOAD</button>
-      <button type="button" class="tbtn light" data-act="light">LIGHT</button>
-      <button type="button" class="tbtn use" data-act="interact">USE</button>
-      <button type="button" class="tbtn" data-act="med">MED</button>
-      <button type="button" class="tbtn" data-act="swap">GUN</button>
-      <button type="button" class="tbtn jump" data-act="jump">JUMP</button>
-      <button type="button" class="tbtn body" data-act="body">BODY</button>
+      <div id="stick-aim" class="stick aim"><i class="fire-ring" aria-hidden="true"></i><div class="knob"></div><span>AIM/FIRE</span></div>
+      <button type="button" class="tbtn jump" data-act="jump"><canvas class="pico" data-ico="jump" width="11" height="11" aria-hidden="true"></canvas><span>JUMP</span></button>
+      <button type="button" class="tbtn crouch" data-act="crouch"><canvas class="pico" data-ico="crouch" width="11" height="11" aria-hidden="true"></canvas><span>CROUCH</span></button>
+      <button type="button" class="tbtn" data-act="reload"><canvas class="pico" data-ico="reload" width="11" height="11" aria-hidden="true"></canvas><span>RELOAD</span></button>
+      <button type="button" class="tbtn light" data-act="light"><canvas class="pico" data-ico="lamp" width="11" height="11" aria-hidden="true"></canvas><span>LIGHT</span></button>
+      <button type="button" class="tbtn use" data-act="interact"><canvas class="pico" data-ico="hand" width="11" height="11" aria-hidden="true"></canvas><span>USE</span></button>
+      <button type="button" class="tbtn" data-act="med"><canvas class="pico" data-ico="med" width="11" height="11" aria-hidden="true"></canvas><span>MED</span></button>
+      <button type="button" class="tbtn" data-act="swap"><canvas class="pico" data-ico="gun" width="11" height="11" aria-hidden="true"></canvas><span>GUN</span></button>
+      <button type="button" class="tbtn body" data-act="body"><canvas class="pico" data-ico="body" width="11" height="11" aria-hidden="true"></canvas><span>BODY</span></button>
+      <button type="button" class="tbtn stair hidden" data-act="stair-up"><canvas class="pico" data-ico="up" width="11" height="11" aria-hidden="true"></canvas><span>UP</span></button>
+      <button type="button" class="tbtn stair hidden" data-act="stair-down"><canvas class="pico" data-ico="down" width="11" height="11" aria-hidden="true"></canvas><span>DOWN</span></button>
     </div>
 
     <div id="kit-panel" class="hidden" aria-hidden="true">
