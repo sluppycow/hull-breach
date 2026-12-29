@@ -1031,30 +1031,39 @@ export function drawTitleScene(ctx, time, w, h) {
   const pulse = 0.55 + 0.45 * Math.sin(time * 3.1);
   const bx = wx + Math.round(ww * 0.55);
   const by = wy + Math.round(wh * 0.55);
-  const br = Math.round(14 + pulse * 5);
-  const lobes = [[0, 0, br], [-10, 4, 8], [11, -3, 7], [4, 9, 6], [-6, -8, 6]];
+  const br = Math.round(Math.min(ww, wh) * 0.22 + pulse * 4);
+  const lobes = [[0, 0, br], [-Math.round(br * 0.7), 5, Math.round(br * 0.55)], [Math.round(br * 0.75), -4, Math.round(br * 0.5)], [5, Math.round(br * 0.55), Math.round(br * 0.42)], [-Math.round(br * 0.4), -Math.round(br * 0.55), Math.round(br * 0.4)]];
   for (const [ox, oy, rr] of lobes) {
-    const rad = Math.round(rr + pulse * 1.5);
+    const rad = Math.max(4, Math.round(rr + pulse * 1.5));
     for (let y = -rad; y <= rad; y++) {
       for (let x = -rad; x <= rad; x++) {
-        if (x * x + y * y * 1.3 > rad * rad) continue;
-        ctx.fillStyle = (x + y) % 4 === 0 ? "#7a282c" : "#4a1418";
+        if (x * x + y * y * 1.25 > rad * rad) continue;
+        ctx.fillStyle = (x * 3 + y) % 5 === 0 ? "#8a3034" : (x + y) % 3 === 0 ? "#6a2024" : "#3a1014";
         ctx.fillRect(bx + ox + x, by + oy + y, 1, 1);
       }
     }
   }
   ctx.fillStyle = "#5a181c";
-  for (let i = 0; i < 7; i++) {
-    const tx = bx - 16 + i * 5;
-    const ty = by + 10 + Math.round(Math.sin(time * 2 + i) * 2);
-    ctx.fillRect(tx, ty, 2, 8 + (i % 3) * 3);
+  for (let i = 0; i < 9; i++) {
+    const tx = bx - Math.round(br * 0.9) + i * 5;
+    const ty = by + Math.round(br * 0.45) + Math.round(Math.sin(time * 2.2 + i) * 3);
+    const len = 10 + (i % 4) * 4 + Math.round(pulse * 3);
+    ctx.fillRect(tx, ty, 2, len);
+    ctx.fillStyle = i % 2 ? "#7a282c" : "#4a1418";
+    ctx.fillRect(tx + (i % 2), ty + len, 2, 3);
+    ctx.fillStyle = "#5a181c";
   }
+  ctx.fillStyle = "#2a0c10";
+  ctx.fillRect(bx - 6, by + 4, 13, 4);
+  ctx.fillStyle = "#c45a52";
+  ctx.fillRect(bx - 4, by + 5, 2, 2);
+  ctx.fillRect(bx + 3, by + 5, 2, 2);
   ctx.fillStyle = pulse > 0.65 ? "#efe2b8" : "#c45a52";
-  ctx.fillRect(bx - 4, by - 3, 3, 2);
-  ctx.fillRect(bx + 3, by - 2, 3, 2);
+  ctx.fillRect(bx - 6, by - 4, 4, 3);
+  ctx.fillRect(bx + 4, by - 3, 4, 3);
   ctx.fillStyle = "#1a0808";
-  ctx.fillRect(bx - 3, by - 2, 1, 1);
-  ctx.fillRect(bx + 4, by - 1, 1, 1);
+  ctx.fillRect(bx - 5, by - 3, 2, 2);
+  ctx.fillRect(bx + 6, by - 2, 2, 2);
   // monster banging the glass
   const bang = Math.sin(time * 7) > 0.2;
   const mx = wx + Math.round(ww * 0.18) + (bang ? 3 : 0);
@@ -1076,29 +1085,6 @@ export function drawTitleScene(ctx, time, w, h) {
     ctx.fillRect(mx + 12, my + 2, 2, 2);
     ctx.fillRect(mx + 15, my + 5, 1, 1);
   }
-
-  // soldier and sweeping flashlight
-  const sx = Math.round(w * 0.42);
-  const sy = floorY - 1;
-  const sweep = Math.sin(time * 0.9);
-  const sc = h < 420 ? 2 : 3;
-  ctx.fillStyle = "rgba(232, 214, 160, 0.16)";
-  for (let i = 0; i < 54; i++) {
-    const spread = 2 + i * 0.32;
-    const yy = sy - 34 * sc + Math.round(sweep * 12) + Math.round((i - 12) * sweep * 0.18);
-    ctx.fillRect(sx + 10 * sc + i, yy - Math.round(spread), 1, Math.round(spread * 2));
-  }
-  const px = (x, y, ww, hh, col) => { ctx.fillStyle = col; ctx.fillRect(sx + x * sc, sy + y * sc, ww * sc, hh * sc); };
-  px(-7, -30, 14, 18, "#1a1814");
-  px(-6, -40, 12, 11, "#2a241c");
-  px(-5, -28, 10, 14, "#c4b48a");
-  px(-5, -38, 10, 6, "#3a3428");
-  px(1, -36, 5, 3, "#d9822b");
-  px(-6, -14, 5, 14, "#3a3428");
-  px(2, -14, 5, 14, "#2a241c");
-  px(7, -26, 4, 3, "#efe2b8");
-  px(5, -22, 12, 3, "#6a5430");
-  px(-8, -22, 4, 10, "#4a4034");
 
   // monster silhouette lurching across the bay
   const pass = (time * 22) % (w + 90) - 40;
@@ -1160,6 +1146,50 @@ export function drawTitleScene(ctx, time, w, h) {
   ctx.fillStyle = "rgba(4, 5, 7, 0.28)";
   ctx.fillRect(0, 0, w, 12);
   ctx.fillRect(0, h - 8, w, 8);
+
+  // real in-game soldier, drawn last so the menu grain does not bury him
+  const sx = Math.round(w < 760 ? Math.min(w * 0.56, meta.left - 36) : w * 0.44);
+  const sy = floorY;
+  const look = (time % 5.4) > 4.45;
+  const sweep = Math.sin(time * 0.85);
+  const aim = look ? -0.42 : sweep * 0.32;
+  const lean = Math.sin(time * 1.35) * 0.7;
+  ctx.fillStyle = "rgba(18, 16, 12, 0.55)";
+  ctx.fillRect(sx - 22, sy - 2, 48, 3);
+  ctx.fillStyle = "rgba(216, 190, 130, 0.22)";
+  ctx.fillRect(sx - 20, sy - 4, 42, 4);
+  for (let y = -52; y <= -8; y++) {
+    for (let x = -18; x <= 16; x++) {
+      const fall = 1 - Math.hypot(x / 18, (y + 30) / 24);
+      if (fall <= 0.15) continue;
+      ctx.fillStyle = `rgba(232, 210, 160, ${(fall * 0.16).toFixed(3)})`;
+      ctx.fillRect(sx + x, sy + y, 1, 1);
+    }
+  }
+  const lampX = sx + Math.cos(aim) * 22;
+  const lampY = sy - 40 + Math.sin(aim) * 22;
+  ctx.fillStyle = "rgba(232, 214, 160, 0.18)";
+  for (let i = 0; i < 62; i++) {
+    const spread = 1 + i * 0.22;
+    const yy = lampY + Math.sin(aim) * i;
+    const xx = lampX + Math.cos(aim) * i;
+    ctx.fillRect(Math.round(xx), Math.round(yy - spread), 1, Math.max(1, Math.round(spread * 2)));
+  }
+  drawPlayer(ctx, {
+    x: sx,
+    y: sy,
+    face: 1,
+    aim,
+    lean,
+    walk: 0,
+    moving: false,
+    hp: 100,
+    maxHp: 100,
+    recoil: 0,
+    gun: "carbine",
+    lamp: true,
+    crouch: false,
+  }, { suit: "grey", visor: "amber" }, time);
 }
 
 function plate(ctx, x, y, w, h, base, hi, lo) {
