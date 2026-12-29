@@ -1008,6 +1008,45 @@ export function drawTitleScene(ctx, time, w, h) {
     ctx.fillRect(px, py, 2, 2);
   }
 
+  // distant planet, slow parallax
+  const planetX = Math.round(w * 0.72 + Math.sin(time * 0.07) * 10);
+  const planetY = Math.round(h * 0.28 + Math.cos(time * 0.05) * 4);
+  for (let y = -18; y <= 18; y++) {
+    for (let x = -18; x <= 18; x++) {
+      if (x * x + y * y > 320) continue;
+      const shade = x + y > 6 ? "#1a2430" : x + y < -8 ? "#3a4a58" : "#2a3844";
+      ctx.fillStyle = shade;
+      ctx.fillRect(planetX + x, planetY + y, 1, 1);
+    }
+  }
+  ctx.fillStyle = "#6a3030";
+  ctx.fillRect(planetX - 4, planetY + 2, 3, 2);
+  ctx.fillStyle = Math.sin(time * 3.2) > 0.2 ? "#c45a42" : "#4a2420";
+  ctx.fillRect(planetX + 6, planetY - 6, 2, 2);
+
+  // monster silhouette crossing the bay
+  const pass = (time * 18) % (w + 80) - 40;
+  const bob = Math.round(Math.sin(time * 6) * 2);
+  ctx.fillStyle = "rgba(8, 6, 8, 0.78)";
+  ctx.fillRect(Math.round(pass), meta.floorY - 28 + bob, 16, 10);
+  ctx.fillRect(Math.round(pass) + 12, meta.floorY - 34 + bob, 8, 8);
+  ctx.fillRect(Math.round(pass) + 2, meta.floorY - 18 + bob, 4, 8);
+  ctx.fillRect(Math.round(pass) + 10, meta.floorY - 18 + bob, 4, 8);
+  ctx.fillStyle = Math.sin(time * 9) > 0 ? "#8a2020" : "#3a1010";
+  ctx.fillRect(Math.round(pass) + 16, meta.floorY - 31 + bob, 2, 2);
+
+  // flickering practical lights
+  for (let i = 0; i < 5; i++) {
+    const lx = 40 + i * Math.round(w / 6);
+    const on = Math.sin(time * (2.2 + i * 0.4) + i) > -0.15;
+    ctx.fillStyle = on ? "#d8c48a" : "#3a3428";
+    ctx.fillRect(lx, 22, 6, 2);
+    if (on) {
+      ctx.fillStyle = "rgba(216, 196, 138, 0.08)";
+      ctx.fillRect(lx - 6, 24, 18, 16);
+    }
+  }
+
   ctx.fillStyle = "rgba(4, 5, 7, 0.42)";
   ctx.fillRect(0, 0, w, 14);
   ctx.fillRect(0, h - 10, w, 10);

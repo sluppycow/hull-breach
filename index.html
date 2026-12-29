@@ -7,12 +7,12 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#080A0D" />
   <link rel="icon" href="data:," />
-  <title>HULL BREACH</title>
+  <title>BUNGLE CRUISE</title>
   <link rel="stylesheet" href="hull-breach/css/style.css" />
 </head>
 <body>
   <div id="app">
-    <canvas id="view" width="640" height="360" aria-label="Hull Breach game view"></canvas>
+    <canvas id="view" width="640" height="360" aria-label="Bungle Cruise game view"></canvas>
 
     <div id="hud" class="hidden" aria-hidden="true">
       <div class="hud-top">
@@ -88,30 +88,57 @@
 
     <section id="screen-title" class="screen title-screen">
       <div class="crt-bar">
-        <span>SYS.BOOT // KEPLER-9 OS v2.41 · BIO-CONTAINMENT: FAILED</span>
+        <span>SYS.BOOT // KEPLER-9 OS v2.41 · BUNGLE CONTAINMENT FAILED</span>
         <span>SIGNAL: DEGRADED · REC ●</span>
       </div>
       <div class="title-card">
-        <h1>HULL<br />BREACH</h1>
-        <p class="beacon"><i></i> STATION KEPLER-9 · DISTRESS BEACON ACTIVE</p>
+        <h1>BUNGLE<br />CRUISE</h1>
+        <p class="beacon"><i></i> STATION KEPLER-9 · THE BUNGLE IS LOOSE</p>
         <div class="menu-col">
           <button type="button" id="btn-deploy" class="menu-btn primary"><span>&gt; DEPLOY</span><em>DECK SELECT · AIRLOCK</em></button>
           <button type="button" id="btn-armory" class="menu-btn"><span>LOADOUT</span><em>SUIT COLORWAY &amp; RIG</em></button>
-          <button type="button" id="btn-settings" class="menu-btn"><span>SETTINGS</span><em>TOUCH HUD · CRT · AUDIO</em></button>
+          <button type="button" id="btn-settings" class="menu-btn"><span>SETTINGS</span><em>AUDIO · VIDEO · TOUCH</em></button>
         </div>
       </div>
-      <p class="fine title-foot">BUILD 0.3 · FULL-BLEED LANDSCAPE TOUCH + PC · HEADPHONES RECOMMENDED</p>
+      <p class="fine title-foot">BUNGLE CRUISE · BUILD 0.4 · HEADPHONES RECOMMENDED</p>
       <button type="button" id="btn-decks" class="hidden">DECK SELECT</button>
       <button type="button" id="btn-mute" class="hidden">AUDIO ON</button>
     </section>
 
     <section id="screen-settings" class="screen hidden">
-      <div class="panel">
-        <h2>SETTINGS</h2>
-        <p class="fine">A/D move · W jump / climb · S climb · Ctrl crouch · mouse aim · click fire · R reload · E use · F lamp · H medkit · B or Tab body · Q swap · Shift sprint</p>
+      <div class="panel wide settings-panel">
+        <header class="panel-h">
+          <h2>SETTINGS</h2>
+          <button type="button" class="menu-btn ghost small" data-back="title">BACK</button>
+        </header>
+        <p class="fine">A/D move · W jump / climb / mantle · S climb · Ctrl crouch · mouse aim · click fire · R reload · E use · F lamp · H medkit · B or Tab body · Q swap · Shift sprint</p>
+        <div id="settings-grid" class="settings-grid">
+          <label>MASTER <input id="set-master" type="range" min="0" max="100" /></label>
+          <label>MUSIC <input id="set-music" type="range" min="0" max="100" /></label>
+          <label>SFX <input id="set-sfx" type="range" min="0" max="100" /></label>
+          <label>AMBIENCE <input id="set-ambience" type="range" min="0" max="100" /></label>
+          <label>BRIGHTNESS <input id="set-brightness" type="range" min="60" max="140" /></label>
+          <label>GAMMA <input id="set-gamma" type="range" min="70" max="140" /></label>
+          <label>TOUCH SIZE <input id="set-touch-size" type="range" min="70" max="140" /></label>
+          <label>TOUCH OPACITY <input id="set-touch-opacity" type="range" min="30" max="100" /></label>
+          <label>QUALITY
+            <select id="set-quality"><option value="low">LOW</option><option value="med">MED</option><option value="high">HIGH</option></select>
+          </label>
+          <label>GORE
+            <select id="set-gore"><option value="off">OFF</option><option value="low">LOW</option><option value="med">MED</option><option value="high">HIGH</option></select>
+          </label>
+          <label>LASER
+            <select id="set-laser"><option value="green">GREEN</option><option value="red">RED</option><option value="amber">AMBER</option><option value="cyan">CYAN</option></select>
+          </label>
+          <label class="check"><input id="set-shake" type="checkbox" /> SCREEN SHAKE</label>
+          <label class="check"><input id="set-aim" type="checkbox" /> AIM ASSIST</label>
+          <label class="check"><input id="set-left" type="checkbox" /> LEFT-HANDED TOUCH</label>
+          <label class="check"><input id="set-hints" type="checkbox" /> SUBTITLES / HINTS</label>
+          <label class="check"><input id="set-fps" type="checkbox" /> FPS COUNTER</label>
+        </div>
         <div class="menu-col">
           <button type="button" id="btn-mute-settings" class="menu-btn ghost">AUDIO ON</button>
-          <button type="button" class="menu-btn" data-back="title">BACK</button>
+          <button type="button" id="btn-reset-save" class="menu-btn ghost">RESET SAVE</button>
         </div>
       </div>
     </section>

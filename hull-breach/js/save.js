@@ -134,6 +134,28 @@ export function defaultSave() {
     cleared: [],
     muted: false,
     seenHelp: false,
+    settings: defaultSettings(),
+  };
+}
+
+export function defaultSettings() {
+  return {
+    master: 0.8,
+    music: 0.55,
+    sfx: 0.85,
+    ambience: 0.7,
+    quality: "low",
+    brightness: 1,
+    gamma: 1,
+    shake: true,
+    gore: "med",
+    aimAssist: false,
+    touchSize: 1,
+    touchOpacity: 0.82,
+    leftHand: false,
+    laser: "green",
+    hints: true,
+    fps: false,
   };
 }
 
@@ -143,6 +165,8 @@ export function loadSave() {
     if (!raw) return defaultSave();
     const data = { ...defaultSave(), ...JSON.parse(raw) };
     data.upgrades = { ...defaultSave().upgrades, ...(data.upgrades || {}) };
+    data.settings = { ...defaultSettings(), ...(data.settings || {}) };
+    if (!["low", "med", "high"].includes(data.settings.quality)) data.settings.quality = "low";
     if (!Array.isArray(data.owned) || !data.owned.includes("pistol")) data.owned = ["pistol", ...(data.owned || [])];
     if (!data.owned.includes(data.equipped)) data.equipped = "pistol";
     return data;

@@ -601,9 +601,14 @@ function drawSpecialist(p, cosmetics, time) {
   const bob = moving ? Math.abs(Math.sin(phase)) * 1.0 : Math.sin(time * 2.2) * 0.25;
   const land = Math.max(0, Math.min(1, p.land || 0));
   const stumble = Math.max(0, Math.min(1, p.stumble || 0));
-  const lean = 2.2 + pitch * 3.2 + (moving ? Math.sin(phase) * 0.4 : 0) + (p.recoil || 0) * 0.55 + (p.lean || 0) * 1.6 + stumble * 2.2 - tuck * 1.2;
-  const hipY = feet - (crouch ? 22 : 34) + bob + crumple * 12 + land * 3.2;
-  const chestY = hipY - (crouch ? 12 : 17) + crumple * 8 + pitch * 1.6 + land * 1.4;
+  const reload = Math.max(0, Math.min(1, p.reload || 0));
+  const mantle = Math.max(0, Math.min(1, p.mantle || 0));
+  const step = Math.max(0, Math.min(1, p.step || 0));
+  const reloadTilt = reload > 0 && reload < 1 ? Math.sin(reload * Math.PI) : 0;
+  const lean = 2.2 + pitch * 3.2 + (moving ? Math.sin(phase) * 0.4 : 0) + (p.recoil || 0) * 0.55 + (p.lean || 0) * 1.6 + stumble * 2.2 - tuck * 1.2 + reloadTilt * 1.4 - mantle * 2.2;
+  // Armored soldier: shorter legs, taller torso. Chest stays near the old aim height.
+  const hipY = feet - (crouch ? 17 : 27) + bob + crumple * 12 + land * 3.2 - mantle * 8 - step * 3;
+  const chestY = hipY - (crouch ? 17 : 24) + crumple * 8 + pitch * 1.6 + land * 1.4 + reloadTilt * 2.2;
   const hipX = ox + lean * 0.16;
   const chestX = ox + lean;
 
@@ -625,8 +630,8 @@ function drawSpecialist(p, cosmetics, time) {
     farFoot.x = ox - 12; farFoot.y = feet;
     nearFoot.x = ox + 14; nearFoot.y = feet;
   }
-  const thigh = crouch ? 12 : 15.5;
-  const shin = crouch ? 11 : 14.5;
+  const thigh = crouch ? 9.5 : 12;
+  const shin = crouch ? 8.5 : 11;
   const farHip = { x: hipX - 1.2, y: hipY + 1 };
   const nearHip = { x: hipX + 1.4, y: hipY + 1 };
   const farKnee = solveIK(farHip.x, farHip.y, farFoot.x + 1, farFoot.y - 6, thigh, shin, -1);
@@ -714,12 +719,43 @@ function drawSpecialist(p, cosmetics, time) {
   const shoulderX = chestX + 5;
   const shoulderY = chestY + 6 + pitch * 2.2;
   const kick = (p.recoil || 0) * 0.9;
+  if (reload > 0 && reload < 1) pitch += 0.85 * reloadTilt;
+  if (mantle > 0) pitch += 0.35 * Math.sin(mantle * Math.PI);
   const gripDist = (9.2 - kick) * (1 - tuck * 0.58);
-  const handX = shoulderX + Math.cos(pitch) * gripDist;
-  const handY = shoulderY + Math.sin(pitch) * gripDist + 2.6 + (dead ? crumple * 10 : 0);
+  let handX = shoulderX + Math.cos(pitch) * gripDist;
+  let handY = shoulderY + Math.sin(pitch) * gripDist + 2.6 + (dead ? crumple * 10 : 0);
   const guardReach = ((p.gun === "pistol" ? 11 : 17) - kick) * (1 - tuck * 0.55);
-  const supportX = handX + Math.cos(pitch) * guardReach;
-  const supportY = handY + Math.sin(pitch) * guardReach + 1.2;
+  let supportX = handX + Math.cos(pitch) * guardReach;
+  let supportY = handY + Math.sin(pitch) * guardReach + 1.2;
+  let magOut = false;
+  let magIn = false;
+  if (reload > 0 && reload < 1 && !dead) {
+    handY += 8 * reloadTilt;
+    handX -= 3 * reloadTilt;
+    if (reload < 0.28) {
+      supportX = handX + 2;
+      supportY = handY + 8 + reload * 16;
+    } else if (reload < 0.52) {
+      magOut = true;
+      supportX = hipX + 8;
+      supportY = hipY + 6 + (reload - 0.28) * 28;
+    } else if (reload < 0.78) {
+      magIn = true;
+      supportX = handX - 1;
+      supportY = handY + 14 - (reload - 0.52) * 28;
+    } else {
+      supportX = handX + 6;
+      supportY = handY - 6;
+      handY -= 3;
+    }
+  }
+  if (mantle > 0 && !dead) {
+    const reach = Math.sin(mantle * Math.PI);
+    handX = chestX + 12 + reach * 10;
+    handY = chestY + 8 - reach * 4;
+    supportX = chestX + 6 + reach * 8;
+    supportY = chestY + 12 - reach * 2;
+  }
   const rearShoulder = { x: shoulderX - 5, y: shoulderY + 3 };
   const frontShoulder = { x: shoulderX + 1, y: shoulderY + 2 };
   const rearElbow = solveIK(rearShoulder.x, rearShoulder.y, handX, handY, 8, 8, 1);
@@ -785,8 +821,16 @@ function drawSpecialist(p, cosmetics, time) {
   capsule(buf, supportX - Math.cos(pitch) * 5, supportY - Math.sin(pitch) * 5, supportX, supportY, 2.5, suit);
   drawGlove(buf, handX, handY + 1, pal, false);
   drawGlove(buf, supportX, supportY, pal, true);
+  if (magOut || magIn) {
+    const mx = Math.round(supportX);
+    const my = Math.round(supportY + 3);
+    const tall = p.gun === "pistol" ? 5 : 7;
+    box(buf, mx - 2, my, 4, tall, "#1a140c");
+    box(buf, mx - 1, my + 1, 2, tall - 2, p.gun === "rail" ? "#6a8aa0" : "#8a7040");
+    put(buf, mx, my + 1, "#efe2b8");
+  }
 
-  drawHumanHelmet(buf, pal, visor, neckX, neckY, pitch);
+  drawHumanHelmet(buf, pal, visor, neckX, neckY + reloadTilt * 1.2, pitch);
   outline(buf);
   drawGlove(buf, handX, handY + 1, pal, false);
   drawGlove(buf, supportX, supportY, pal, true);
@@ -812,7 +856,7 @@ export function drawPlayer(ctx, p, cosmetics, time) {
   const pitchKey = Math.round(localPitch(p.aim || 0, face) * 28);
   const walkKey = p.moving ? Math.round((((p.walk || 0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) * 10) : 0;
   const led = (time % 2.4) < 0.16 ? 1 : 0;
-  const key = ["p25", cosmetics.suit, cosmetics.visor, p.gun || "pistol", pitchKey, walkKey, p.crouch ? 1 : 0, p.moving ? 1 : 0, p.backpedal ? 1 : 0, p.limp || p.hp < p.maxHp * 0.38 ? 1 : 0, p.hp < p.maxHp * 0.5 ? 1 : 0, Math.round((p.recoil || 0) * 2), Math.round((p.crumple || 0) * 6), Math.round((p.gunTuck || 0) * 8), Math.round((p.lean || 0) * 4), Math.round((p.land || 0) * 4), Math.round((p.stumble || 0) * 3), led].join(":");
+  const key = ["p27", cosmetics.suit, cosmetics.visor, p.gun || "pistol", pitchKey, walkKey, p.crouch ? 1 : 0, p.moving ? 1 : 0, p.backpedal ? 1 : 0, p.limp || p.hp < p.maxHp * 0.38 ? 1 : 0, p.hp < p.maxHp * 0.5 ? 1 : 0, Math.round((p.recoil || 0) * 2), Math.round((p.crumple || 0) * 6), Math.round((p.gunTuck || 0) * 8), Math.round((p.lean || 0) * 4), Math.round((p.land || 0) * 4), Math.round((p.stumble || 0) * 3), Math.round((p.reload || 0) * 16), Math.round((p.mantle || 0) * 12), Math.round((p.step || 0) * 6), led].join(":");
   const built = cachedPose(key, () => drawSpecialist(p, cosmetics, time));
   const dx = Math.round(p.x) - (face > 0 ? built.ox : built.canvas.width - built.ox);
   const dy = Math.round(p.y) - built.oy;
@@ -1714,6 +1758,9 @@ export function drawCasing(ctx, c) {
   if (c.kind === "shell") {
     rect(ctx, x, y, 4, 2, "#6a2420");
     rect(ctx, x + 3, y, 1, 2, "#a88840");
+  } else if (c.kind === "mag") {
+    rect(ctx, x, y, 3, 6, "#1a140c");
+    rect(ctx, x + 1, y + 1, 1, 4, "#8a7040");
   } else {
     rect(ctx, x, y, 3, 2, "#8a7040");
   }

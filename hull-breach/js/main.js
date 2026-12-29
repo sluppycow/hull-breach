@@ -1,5 +1,5 @@
 import { createAudio } from "./audio.js";
-import { loadSave, writeSave, GUNS, UPGRADES, SUITS, VISORS, LAMPS, upgradeCost } from "./save.js";
+import { loadSave, writeSave, defaultSave, defaultSettings, GUNS, UPGRADES, SUITS, VISORS, LAMPS, upgradeCost } from "./save.js";
 import { DECKS, validateDecks } from "./maps.js";
 import { drawGunIcon, drawSuitIcon } from "./art.js";
 import { createGame } from "./game.js";
@@ -9,9 +9,99 @@ validateDecks();
 const canvas = document.getElementById("view");
 const audio = createAudio();
 let save = loadSave();
+if (!save.settings) save.settings = defaultSettings();
 audio.setMuted(!!save.muted);
+audio.setLevels(save.settings);
 
 function persist() { writeSave(save); }
+
+function applySettings() {
+  const s = save.settings || defaultSettings();
+  audio.setMuted(!!save.muted);
+  audio.setLevels(s);
+  document.documentElement.style.setProperty("--bright", String(s.brightness || 1));
+  document.documentElement.style.setProperty("--gamma", String(s.gamma || 1));
+  document.documentElement.style.setProperty("--touch-scale", String(s.touchSize || 1));
+  document.documentElement.style.setProperty("--touch-opacity", String(s.touchOpacity || 0.82));
+  document.body.classList.toggle("left-hand", !!s.leftHand);
+}
+
+function fillSettings() {
+  const s = save.settings || defaultSettings();
+  const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
+  const check = (id, value) => { const el = document.getElementById(id); if (el) el.checked = !!value; };
+  set("set-master", Math.round(s.master * 100));
+  set("set-music", Math.round(s.music * 100));
+  set("set-sfx", Math.round(s.sfx * 100));
+  set("set-ambience", Math.round(s.ambience * 100));
+  set("set-brightness", Math.round((s.brightness || 1) * 100));
+  set("set-gamma", Math.round((s.gamma || 1) * 100));
+  set("set-touch-size", Math.round((s.touchSize || 1) * 100));
+  set("set-touch-opacity", Math.round((s.touchOpacity || 0.82) * 100));
+  set("set-quality", s.quality || "low");
+  set("set-gore", s.gore || "med");
+  set("set-laser", s.laser || "green");
+  check("set-shake", s.shake !== false);
+  check("set-aim", !!s.aimAssist);
+  check("set-left", !!s.leftHand);
+  check("set-hints", s.hints !== false);
+  check("set-fps", !!s.fps);
+}
+
+function bindSettings() {
+  const num = (id, key, scale) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("input", () => {
+      save.settings[key] = Number(el.value) / scale;
+      persist();
+      applySettings();
+    });
+  };
+  num("set-master", "master", 100);
+  num("set-music", "music", 100);
+  num("set-sfx", "sfx", 100);
+  num("set-ambience", "ambience", 100);
+  num("set-brightness", "brightness", 100);
+  num("set-gamma", "gamma", 100);
+  num("set-touch-size", "touchSize", 100);
+  num("set-touch-opacity", "touchOpacity", 100);
+  const pick = (id, key) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("change", () => {
+      save.settings[key] = el.value;
+      persist();
+      applySettings();
+    });
+  };
+  pick("set-quality", "quality");
+  pick("set-gore", "gore");
+  pick("set-laser", "laser");
+  const flag = (id, key) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("change", () => {
+      save.settings[key] = el.checked;
+      persist();
+      applySettings();
+    });
+  };
+  flag("set-shake", "shake");
+  flag("set-aim", "aimAssist");
+  flag("set-left", "leftHand");
+  flag("set-hints", "hints");
+  flag("set-fps", "fps");
+  const reset = document.getElementById("btn-reset-save");
+  if (reset) reset.addEventListener("click", () => {
+    save = defaultSave();
+    persist();
+    applySettings();
+    fillSettings();
+    muteLabel();
+    audio.ui();
+  });
+}
 
 const game = createGame(canvas, audio, () => save, persist);
 
@@ -246,6 +336,7 @@ document.getElementById("btn-mute-settings").addEventListener("click", toggleMut
 document.getElementById("btn-settings").addEventListener("click", () => {
   audio.unlock();
   audio.ui();
+  fillSettings();
   show("screen-settings");
 });
 document.getElementById("btn-resume").addEventListener("click", () => game.setPaused(false));
@@ -299,6 +390,9 @@ window.addEventListener("pointerdown", (e) => {
   syncTouch();
 });
 
+bindSettings();
+applySettings();
+fillSettings();
 muteLabel();
 fitRotate();
 fitCanvas();
@@ -316,6 +410,10 @@ window.__HULL = {
   stageBrute: () => game.stageBrute(),
   stageLineup: () => game.stageLineup(),
   stageCloseupSpecialist: () => game.stageCloseupSpecialist(),
+  stageTraversal: (kind) => game.stageTraversal(kind),
+  stageReload: (phase) => game.stageReload(phase),
+  nudge: (dir, jump) => game.nudge(dir, jump),
+  releaseMove: () => game.releaseMove(),
   stageCloseupMonsters: () => game.stageCloseupMonsters(),
   stageCloseupNewMonsters: () => game.stageCloseupNewMonsters(),
   stageCloseupBackground: () => game.stageCloseupBackground(),
