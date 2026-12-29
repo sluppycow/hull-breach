@@ -125,7 +125,9 @@ function monsterHp(type) {
 }
 
   function propBox(p) {
-    if (p.kind !== "crate" && p.kind !== "locker" && p.kind !== "cryo" && p.kind !== "medcrate" && p.kind !== "ammocase" && p.kind !== "supply") return null;
+    // floor loot is searched with USE and does not block a walk
+    if (p.kind === "crate" || p.kind === "medcrate" || p.kind === "ammocase" || p.kind === "supply") return null;
+    if (p.kind !== "locker" && p.kind !== "cryo") return null;
     const hw = p.kind === "crate" || p.kind === "medcrate" || p.kind === "ammocase" ? 14 : 12;
     const h = p.kind === "crate" || p.kind === "medcrate" ? 24 : p.kind === "ammocase" ? 16 : p.kind === "locker" || p.kind === "supply" ? 44 : 52;
     return { x0: p.x - hw, x1: p.x + hw, y0: p.y - h, y1: p.y };
@@ -173,6 +175,8 @@ export function createGame(canvas, audio, getSave, persist) {
   let cam = { x: 0, y: 0 };
   let camSmoothY = null;
   let frameDt = 0.016;
+  let stairJumpBlock = false;
+  let crashT = 0;
   let time = 0;
   let shake = 0;
   let muzzle = 0;
@@ -262,12 +266,15 @@ export function createGame(canvas, audio, getSave, persist) {
       const g = c.getContext("2d");
       g.imageSmoothingEnabled = false;
       g.clearRect(0, 0, c.width, c.height);
+      const scale = c.width >= 22 ? 2 : 1;
+      const ox = scale === 2 ? 2 : 1;
+      const oy = scale === 2 ? 4 : 2;
       rows.forEach((row, y) => {
         for (let x = 0; x < row.length; x++) {
           const col = pal[row[x]];
           if (!col) continue;
           g.fillStyle = col;
-          g.fillRect(x + 1, y + 2, 1, 1);
+          g.fillRect(ox + x * scale, oy + y * scale, scale, scale);
         }
       });
     });
@@ -280,7 +287,7 @@ export function createGame(canvas, audio, getSave, persist) {
     ui.toast.classList.remove("hidden");
     toastT = 2.2;
   }
-  function maxHp() { return 100 + save().upgrades.armor * 18; }
+  function maxHp() { return 150 + save().upgrades.armor * 22; }
   function medCap() { return 1 + save().upgrades.meds; }
   function lampRange() { return 560 + save().upgrades.lamp * 22; }
   function lampHalf() { return 0.64 + save().upgrades.lamp * 0.02; }
@@ -371,7 +378,8 @@ export function createGame(canvas, audio, getSave, persist) {
     player.inv.medkit = Math.min(1, medCap());
     for (const gid of s.owned) player.guns[gid] = gunState(gid);
     if (!player.guns[player.gun]) player.gun = "pistol";
-    monsters = map.monsters.map((m, i) => ({
+    const spawned = map.monsters.filter((_, i) => map.outdoor || i % 2 === 0);
+    monsters = spawned.map((m, i) => ({
       ...m,
       id: i,
       hp: monsterHp(m.type),
@@ -416,7 +424,7 @@ export function createGame(canvas, audio, getSave, persist) {
     showcaseHold = 0;
     fullLight = false;
     lightFlicker = 0;
-    scatterGore();
+    if (!map.outdoor) scatterGore();
     map.corpses.forEach((c) => {
       decals.push({ kind: "pool", pool: true, x: c.x, y: c.y - 2, w: 28, h: 4, a: 0.9 });
       decals.push({ kind: "drip", x: c.x + 12, y: c.y - 36, w: 3, h: 22, a: 0.85 });
@@ -424,7 +432,9 @@ export function createGame(canvas, audio, getSave, persist) {
       decals.push({ kind: "splatter", x: c.x - 10, y: c.y - 8, a: 0.8 });
     });
     objectiveDone = false;
-    carried = { key: false, cell: false, med: player.inv.medkit };
+    carried = { key: false, cell: false, fuel: 0, med: player.inv.medkit };
+    player.usingStairs = false;
+    stairJumpBlock = false;
     runScrap = 0;
     mode = "play";
     panelOpen = false;
@@ -940,7 +950,7 @@ export function createGame(canvas, audio, getSave, persist) {
   }
 
   function drawLaser() {
-    if (!playerAiming() || showcaseHold > 0) return;
+    if (mode !== "play" || showcaseHold > 0 || !player) return;
     const hit = laserHit();
     const steps = Math.max(1, Math.floor(hit.dist));
     for (let i = 6; i < steps; i += 2) {
@@ -967,6 +977,8 @@ export function createGame(canvas, audio, getSave, persist) {
       return;
     }
     gs.mag -= 1;
+    const stuck = latchedLeech();
+    if (stuck) hurtMonster(stuck, Math.max(12, def.damage), stuck.x, stuck.y - 18, "torso");
     const handling = save().upgrades.handling;
     gs.cool = def.rate * (1 - handling * 0.06);
     player.recoil = def.recoil * (1 - handling * 0.12);
@@ -1058,6 +1070,7 @@ export function createGame(canvas, audio, getSave, persist) {
     decals.push({ kind: "drip", x: m.x + m.face * 8, y: hy, w: 4, h: 16 + Math.round(Math.random() * 12), a: 0.85 });
     decals.push({ kind: "splatter", x: m.x, y: hy + 6, a: 0.8 });
     decals.push({ kind: "pool", pool: true, x: m.x, y: (m.ceil ? floorYAt(m.x, m.y) : m.y) - 2, w: 18, h: 4, a: 0.8 });
+    if (m.latched) detachLeech(m, false);
     if (m.hp <= 0) {
       m.dead = true;
       m.hp = 0;
@@ -1071,7 +1084,7 @@ export function createGame(canvas, audio, getSave, persist) {
   function hurtPlayer(dmg) {
     if (showcaseHold > 0) return;
     if (player.hurt > 0.4) return;
-    player.hp -= dmg;
+    player.hp -= dmg * 0.68;
     player.hurt = 0.55;
     player.stumble = 1;
     player.lean = (player.lean || 0) - player.face * 0.8;
@@ -1105,6 +1118,32 @@ export function createGame(canvas, audio, getSave, persist) {
     return false;
   }
 
+  function deckBridgeY(x, feetY) {
+    const tx = Math.floor(x / TILE);
+    let stairHere = false;
+    for (let ty = 0; ty < map.h; ty++) {
+      const tile = tileAt(map, tx, ty);
+      if (tile === T.STAIR_R || tile === T.STAIR_L) stairHere = true;
+    }
+    if (!stairHere) return null;
+    for (const dx of [-1, 1, -2, 2]) {
+      for (let ty = 0; ty < map.h; ty++) {
+        if (tileAt(map, tx + dx, ty) !== T.FLOOR) continue;
+        const fy = ty * TILE;
+        if (Math.abs(fy - feetY) <= 8) return fy;
+      }
+    }
+    return null;
+  }
+
+  function playerFloorY(x, fromY) {
+    if (!map.outdoor && player && !player.usingStairs) {
+      const bridge = deckBridgeY(x, player.y);
+      if (bridge != null) return bridge;
+    }
+    return floorYAt(x, fromY);
+  }
+
   function nearStair() {
     const tx = Math.floor(player.x / TILE);
     const y0 = Math.floor((player.y - 28) / TILE);
@@ -1134,31 +1173,51 @@ export function createGame(canvas, audio, getSave, persist) {
   }
 
   function updatePlayer(dt) {
-    const left = keys.has("KeyA") || keys.has("ArrowLeft") || input.mx < -0.28;
-    const right = keys.has("KeyD") || keys.has("ArrowRight") || input.mx > 0.28;
-    const climbUp = keys.has("KeyW") || keys.has("ArrowUp") || input.my < -0.4 || input.stairUp;
-    const climbDown = keys.has("KeyS") || keys.has("ArrowDown") || input.my > 0.4 || input.stairDown;
+    const touchMove = input.touch && Math.abs(input.mx) > 0.14;
+    const left = keys.has("KeyA") || keys.has("ArrowLeft") || (touchMove && input.mx < 0);
+    const right = keys.has("KeyD") || keys.has("ArrowRight") || (touchMove && input.mx > 0);
+    const climbUp = keys.has("KeyW") || keys.has("ArrowUp") || input.my < -0.45 || input.stairUp;
+    const climbDown = keys.has("KeyS") || keys.has("ArrowDown") || input.my > 0.45 || input.stairDown;
     const stair = nearStair();
     if (!stair) { input.stairUp = false; input.stairDown = false; }
-    const wantCrouch = !onLadder() && !stair && (keys.has("ControlLeft") || keys.has("ControlRight") || keys.has("KeyC") || input.crouch);
+    const wantCrouch = !onLadder() && (keys.has("ControlLeft") || keys.has("ControlRight") || keys.has("KeyC") || input.crouch);
     player.crouch = !!wantCrouch && player.onGround;
     player.climbing = onLadder() && (climbUp || climbDown || player.climbing && Math.abs(input.my) > 0.2);
     const keyStair = input.stairUp || input.stairDown || keys.has("KeyW") || keys.has("KeyS") || keys.has("ArrowUp") || keys.has("ArrowDown");
-    const stickStair = Math.abs(input.my) > 0.4 && Math.abs(input.my) >= Math.abs(input.mx);
-    const stairMove = !!stair && player.onGround && !player.climbing && (climbUp !== climbDown) && (keyStair || stickStair);
+    const stickStair = Math.abs(input.my) > 0.45 && Math.abs(input.my) >= Math.abs(input.mx);
+    const wantStair = !!stair && !map.outdoor && (climbUp !== climbDown) && (keyStair || stickStair);
+    if (wantStair) player.usingStairs = true;
+    else if (player.usingStairs) {
+      const deck = map.outdoor ? null : deckBridgeY(player.x, player.y);
+      if (!stair || (deck != null && Math.abs(player.y - deck) <= 3)) player.usingStairs = false;
+    }
+    if ((stair || player.usingStairs) && (keys.has("KeyW") || keys.has("ArrowUp"))) stairJumpBlock = true;
+    const stairMove = !!player.usingStairs && player.onGround && !player.climbing && (climbUp !== climbDown) && (keyStair || stickStair);
 
     let ix = 0;
+    let moveMag = 1;
     if (stairMove) {
       const uphill = stair === T.STAIR_R ? 1 : -1;
       ix = climbUp ? uphill : -uphill;
+    } else if (player.usingStairs && (left || right)) {
+      if (left) ix -= 1;
+      if (right) ix += 1;
     } else {
       if (left) ix -= 1;
       if (right) ix += 1;
+      if (touchMove && !keys.has("KeyA") && !keys.has("KeyD") && !keys.has("ArrowLeft") && !keys.has("ArrowRight")) {
+        moveMag = Math.min(1, Math.abs(input.mx));
+      }
     }
-    const sprint = (keys.has("ShiftLeft") || keys.has("ShiftRight") || input.sprint) && player.stam > 1 && ix !== 0 && !player.climbing && !legsBroken();
+    const analogRun = input.touch && moveMag >= 0.88 && ix !== 0;
+    const sprint = ((keys.has("ShiftLeft") || keys.has("ShiftRight") || input.sprint || analogRun) && player.stam > 1 && ix !== 0 && !player.climbing && !legsBroken() && !player.crouch);
     player.sprinting = !!sprint;
     player.backpedal = ix !== 0 && Math.sign(ix) !== player.face;
     let speed = player.backpedal ? 30 : 48;
+    if (touchMove && !sprint && !player.crouch) {
+      const t = clamp((moveMag - 0.14) / 0.72, 0, 1);
+      speed = (player.backpedal ? 16 : 20) + t * (player.backpedal ? 14 : 28);
+    }
     if (player.crouch) speed = 26;
     if (sprint && !player.crouch) speed = 78;
     if (player.hp < player.maxHp * 0.38) speed *= 0.72;
@@ -1169,7 +1228,7 @@ export function createGame(canvas, audio, getSave, persist) {
     if (player.limbs.legs.bruise > 0 || player.limbs.legs.pain > 0) speed *= 0.9;
     player.limp = legsBroken() || player.hp < player.maxHp * 0.38;
     player.jumpLock = Math.max(0, (player.jumpLock || 0) - dt);
-    const target = ix * speed;
+    const target = ix * speed * (touchMove && !sprint ? 1 : 1);
     const prevVx = player.vx;
     const wasGround = player.onGround;
     const fallVy = player.vy;
@@ -1178,7 +1237,7 @@ export function createGame(canvas, audio, getSave, persist) {
     if (ix === 0) player.vx *= Math.max(0, 1 - dt * 7.2);
     if (player.stumble > 0.2) player.vx *= Math.max(0, 1 - dt * 1.4);
 
-    const jumpPressed = input.jump || ((keys.has("KeyW") || keys.has("ArrowUp")) && !onLadder() && !stair);
+    const jumpPressed = input.jump || ((keys.has("KeyW") || keys.has("ArrowUp")) && !onLadder() && !stair && !player.usingStairs && !stairJumpBlock);
     if (jumpPressed && player.onGround && !player.climbing && player.jumpLock <= 0 && !player.crouch) {
       player.vy = legsBroken() ? -170 : -302;
       player.onGround = false;
@@ -1202,7 +1261,7 @@ export function createGame(canvas, audio, getSave, persist) {
     else player.vx = 0;
 
     if (player.onGround && !player.climbing) {
-      const step = floorYAt(player.x, player.y - 10);
+      const step = playerFloorY(player.x, player.y - 10);
       const rise = player.y - step;
       if (rise > 0.4 && rise <= 34 && !playerPartsBlocked(player.x, step, bodyH())) player.y = step;
       else if (rise < -0.4 && rise >= -34) player.y = step;
@@ -1214,7 +1273,7 @@ export function createGame(canvas, audio, getSave, persist) {
 
     const ny = player.y + player.vy * dt;
     if (player.vy >= 0 && !player.climbing) {
-      const foot = floorYAt(player.x, player.y - 8);
+      const foot = playerFloorY(player.x, player.y - 8);
       if (ny >= foot && player.y <= foot + 4) {
         player.y = foot;
         player.vy = 0;
@@ -1259,7 +1318,7 @@ export function createGame(canvas, audio, getSave, persist) {
     else player.stam = Math.min(100, player.stam + dt * 16);
     const bleed = bleedRate(player.limbs);
     if (bleed > 0 && showcaseHold <= 0) {
-      player.hp -= bleed * dt * 2.6;
+      player.hp -= bleed * dt * 0.55;
       if (Math.random() < dt * 7) {
         decals.push({ kind: "splatter", x: player.x, y: player.y - 3, a: 0.7 });
       }
@@ -1271,12 +1330,17 @@ export function createGame(canvas, audio, getSave, persist) {
     } else player.lampBat = Math.min(100, player.lampBat + dt * 0.35);
 
     // aim
+    const aimingNow = (input.touch && input.aimHeld && (Math.abs(input.aimX) > 0.2 || Math.abs(input.aimY) > 0.2))
+      || (!input.touch && !!input.mouseWorld);
     if (showcaseHold > 0) {
       // staged poses keep the authored aim so screenshots can show head and gun tracking
-    } else if (input.touch && (Math.abs(input.aimX) > 0.2 || Math.abs(input.aimY) > 0.2)) {
+    } else if (input.touch && input.aimHeld && (Math.abs(input.aimX) > 0.2 || Math.abs(input.aimY) > 0.2)) {
       player.aim = Math.atan2(input.aimY, input.aimX);
-    } else if (input.mouseWorld) {
+    } else if (!input.touch && input.mouseWorld) {
       player.aim = Math.atan2(input.mouseWorld.y - (player.y - (player.crouch ? 28 : 42)), input.mouseWorld.x - player.x);
+    } else if (!aimingNow && ix !== 0) {
+      player.face = ix < 0 ? -1 : 1;
+      player.aim = player.face > 0 ? 0 : Math.PI;
     }
     if (showcaseHold <= 0) {
       const arms = player.limbs.arms;
@@ -1287,8 +1351,10 @@ export function createGame(canvas, audio, getSave, persist) {
         player.aim += Math.sin(time * 38) * 0.07 * player.aimShake;
       }
     }
-    if (Math.cos(player.aim) < -0.05) player.face = -1;
-    else if (Math.cos(player.aim) > 0.05) player.face = 1;
+    if (aimingNow || showcaseHold > 0) {
+      if (Math.cos(player.aim) < -0.05) player.face = -1;
+      else if (Math.cos(player.aim) > 0.05) player.face = 1;
+    }
     updateGunTuck();
 
     player.recoil = Math.max(0, player.recoil - dt * 10);
@@ -1360,11 +1426,13 @@ export function createGame(canvas, audio, getSave, persist) {
     const it = nearestInteract();
     if (it) {
       if (it.kind === "door") prompt = it.ref.locked ? "E / USE  ·  LOCKED SEAL" : it.ref.open ? "" : "E / USE  ·  BREACH DOOR";
-      else if (it.kind === "pickup") prompt = ["crate", "locker", "medcrate", "ammocase", "supply"].includes(it.ref.kind) ? "E / USE  ·  SEARCH" : "E / USE  ·  TAKE";
+      else if (it.kind === "pickup") prompt = ["crate", "locker", "medcrate", "ammocase", "supply"].includes(it.ref.kind) ? "E / USE  ·  SEARCH" : it.ref.kind === "fuel" ? "E / USE  ·  TAKE FUEL" : "E / USE  ·  TAKE";
       else if (it.kind === "note") prompt = "E / USE  ·  READ CONSOLE";
       else if (it.kind === "exit") prompt = objectiveDone ? "E / USE  ·  EXTRACT" : "EXTRACTION SEALED";
     }
-    if (onLadder()) prompt = prompt || "W/S  ·  CLIMB LADDER";
+    if (latchedLeech()) prompt = "E / USE  ·  RIP LEECH OFF";
+    else if (onLadder()) prompt = prompt || "W/S  ·  CLIMB LADDER";
+    else if (nearStair() && !map.outdoor) prompt = prompt || "W/S  ·  TAKE STAIRS";
   }
 
   function grantLoot(loot, searched) {
@@ -1400,6 +1468,12 @@ export function createGame(canvas, audio, getSave, persist) {
     p.taken = true;
     if (p.kind === "key") { carried.key = true; objectiveDone = map.need === "key"; toast("DOCKING KEYCARD"); }
     else if (p.kind === "cell") { carried.cell = true; objectiveDone = map.need === "cell"; toast("POWER CELL"); }
+    else if (p.kind === "fuel") {
+      carried.fuel = (carried.fuel || 0) + 1;
+      player.inv.fuel = carried.fuel;
+      objectiveDone = carried.fuel >= 10;
+      toast("FUEL TUBE  " + carried.fuel + "/10");
+    }
     else if (p.kind === "ammo") { player.guns[player.gun].reserve += 8; toast("AMMUNITION"); }
     else if (p.kind === "med") { grantLoot("medkit", false); }
     else if (p.kind === "scrap") { save().scrap += p.amount || 10; runScrap += p.amount || 10; persist(); toast("SCRAP"); }
@@ -1573,7 +1647,31 @@ export function createGame(canvas, audio, getSave, persist) {
     body.classList.add(hand ? "cursor-hand" : "cursor-aim");
   }
 
+  function detachLeech(m, ripped) {
+    if (!m || !m.latched) return;
+    m.latched = false;
+    m.latchAge = 0;
+    m.ceil = false;
+    m.x = clamp(player.x + player.face * 46, 24, map.pxW - 24);
+    m.y = floorYAt(m.x, player.y);
+    m.stagger = 0.8;
+    m.latchCool = 2.4;
+    if (ripped) {
+      hurtPlayer(8);
+      toast("LEECH RIPPED OFF");
+    } else toast("LEECH DROPPED OFF");
+  }
+
+  function latchedLeech() {
+    return monsters.find((m) => m.type === "leech" && m.latched && !m.dead) || null;
+  }
+
   function interact() {
+    const stuck = latchedLeech();
+    if (stuck) {
+      detachLeech(stuck, true);
+      return;
+    }
     const it = nearestInteract();
     if (!it) return;
     if (it.kind === "door") {
@@ -1596,8 +1694,8 @@ export function createGame(canvas, audio, getSave, persist) {
     } else if (it.kind === "pickup") takePickup(it.ref);
     else if (it.kind === "note") toast(it.ref.text);
     else if (it.kind === "exit") {
-      if (!objectiveDone) {
-        toast("EXTRACTION LOCKED UNTIL THE DECK OBJECTIVE IS DONE");
+        if (!objectiveDone) {
+        toast(map.need === "fuel" ? "NEED 10 FUEL TUBES BEFORE THE POD WILL LIFT" : "EXTRACTION LOCKED UNTIL THE DECK OBJECTIVE IS DONE");
         return;
       }
       completeDeck();
@@ -1608,11 +1706,23 @@ export function createGame(canvas, audio, getSave, persist) {
     const s = save();
     if (!s.cleared.includes(currentDeck)) s.cleared.push(currentDeck);
     const next = currentDeck + 1;
-    if (next <= 3 && !s.unlocked.includes(next)) s.unlocked.push(next);
+    if (next <= 4 && !s.unlocked.includes(next)) s.unlocked.push(next);
     s.scrap += 20;
     persist();
+    if (currentDeck === 3) {
+      crashT = 2.6;
+      mode = "crash";
+      shake = 14;
+      toast("HULL BREACH  ·  IMPACT");
+      ui.hud.classList.add("hidden");
+      document.getElementById("btn-pause").classList.add("hidden");
+      document.getElementById("touch").classList.add("hidden");
+      return;
+    }
     mode = "clear";
-    document.getElementById("clear-copy").textContent = `${map.name} secured. Scrap banked. ${next <= 3 ? "Next deck unlocked." : "All decks walked."}`;
+    document.getElementById("clear-copy").textContent = currentDeck === 4
+      ? "Escape pod clear of the crash site. Scrap banked."
+      : `${map.name} secured. Scrap banked. ${next <= 4 ? "Next deck unlocked." : "All decks walked."}`;
     document.getElementById("screen-clear").classList.remove("hidden");
     ui.hud.classList.add("hidden");
     document.getElementById("btn-pause").classList.add("hidden");
@@ -1658,6 +1768,7 @@ export function createGame(canvas, audio, getSave, persist) {
         continue;
       }
       m.stagger = Math.max(0, m.stagger - dt);
+      m.latchCool = Math.max(0, (m.latchCool || 0) - dt);
       m.limbHurt = Math.max(0, (m.limbHurt || 0) - dt);
       if (m.bleed > 0) {
         m.bleed -= dt;
@@ -1697,18 +1808,21 @@ export function createGame(canvas, audio, getSave, persist) {
           m.x = player.x + player.face * 6;
           m.y = player.y;
           m.ceil = false;
+          m.latchAge = (m.latchAge || 0) + dt;
           m.latchT = (m.latchT || 0) + dt;
           if (m.latchT > 0.7) {
             m.latchT = 0;
             const limb = Math.random() < 0.5 ? "arms" : "legs";
             woundLimb(limb, "cut", 1);
-            player.hp = Math.max(1, player.hp - 3);
+            player.hp = Math.max(1, player.hp - 2);
             syncBodyPanel();
           }
+          if (m.latchAge > 3.6) detachLeech(m, false);
           continue;
         }
-        if (dist < 28 && Math.abs((m.ceil ? floorYAt(m.x, m.y) : m.y) - player.y) < 70) {
+        if ((m.latchCool || 0) <= 0 && dist < 28 && Math.abs((m.ceil ? floorYAt(m.x, m.y) : m.y) - player.y) < 70) {
           m.latched = true;
+          m.latchAge = 0;
           m.ceil = false;
           woundLimb("arms", "cut", 1);
           toast("LEECH LATCHED");
@@ -1877,7 +1991,8 @@ export function createGame(canvas, audio, getSave, persist) {
     ui.hud.classList.toggle("hurt", player.hurt > 0);
     ui.hud.classList.toggle("critical", hpPct < 0.38);
     ui.deck.textContent = map.name;
-    ui.objective.textContent = objectiveDone ? map.exitHint : map.objective;
+    if (map.need === "fuel") ui.objective.textContent = objectiveDone ? map.exitHint : `FUEL ${carried.fuel || 0}/10`;
+    else ui.objective.textContent = objectiveDone ? map.exitHint : map.objective;
     ui.weapon.textContent = def.name;
     const ammoText = gs.reloading > 0 ? "RELOAD" : `${gs.mag}/${gs.reserve}`;
     ui.ammo.textContent = ammoText;
@@ -1885,7 +2000,7 @@ export function createGame(canvas, audio, getSave, persist) {
     ui.scrap.textContent = String(save().scrap);
     ui.kit.textContent = String(player.inv ? player.inv.medkit : carried.med);
     if (ui.gunIcon) drawGunIcon(ui.gunIcon, player.gun);
-    const stairNow = nearStair();
+    const stairNow = nearStair() && !map.outdoor;
     if (ui.stairUp) ui.stairUp.classList.toggle("hidden", !stairNow);
     if (ui.stairDown) ui.stairDown.classList.toggle("hidden", !stairNow);
     if (ui.reloadWrap && ui.reloadFill) {
@@ -2028,6 +2143,70 @@ export function createGame(canvas, audio, getSave, persist) {
         ctx.fillRect(cx + Math.round(Math.cos(a) * 22), cy + Math.round(Math.sin(a) * 22), 2, 2);
       }
     }
+  }
+
+  function drawPlanetHaze() {
+    for (let i = 0; i < 18; i++) {
+      const y = Math.round(((i * 37 + Math.floor(time * 12)) % (VIEW_H + 20)) - 8);
+      const x = Math.round(((i * 91 + time * (8 + i)) % (VIEW_W + 40)) - 20);
+      ctx.fillStyle = i % 3 === 0 ? "rgba(70, 62, 52, 0.18)" : "rgba(40, 36, 32, 0.12)";
+      ctx.fillRect(x, y, 18 + (i % 5) * 6, 2);
+    }
+    ctx.fillStyle = "rgba(8, 6, 10, 0.16)";
+    ctx.fillRect(0, VIEW_H - 28, VIEW_W, 28);
+  }
+
+  function drawCrash() {
+    const t = 2.6 - crashT;
+    const ox = Math.round(Math.sin(time * 46) * (crashT > 0.7 ? 6 : 2));
+    const oy = Math.round(Math.cos(time * 39) * (crashT > 0.7 ? 4 : 1));
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = crashT < 0.45 ? "#020203" : "#08060c";
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    if (crashT < 0.45) return;
+    for (let i = 0; i < 56; i++) {
+      const sx = (i * 97 + 13) % VIEW_W;
+      const sy = (i * 53 + 7) % Math.floor(VIEW_H * 0.62);
+      ctx.fillStyle = i % 4 === 0 ? "#d8d0c0" : "#6a6870";
+      ctx.fillRect(sx, sy, 1, 1);
+    }
+    const ground = Math.round(VIEW_H * 0.68);
+    ctx.fillStyle = "#1a1210";
+    for (let x = 0; x < VIEW_W; x += 6) {
+      const h = 10 + ((x * 5) % 16);
+      ctx.fillRect(x, ground - h, 6, VIEW_H - ground + h);
+    }
+    ctx.fillStyle = "#2a2018";
+    ctx.fillRect(0, ground, VIEW_W, VIEW_H - ground);
+    const shipY = Math.round(Math.min(ground - 34, VIEW_H * 0.18 + t * 78)) + oy;
+    const shipX = Math.round(VIEW_W * 0.22) + ox;
+    ctx.fillStyle = "#1c242c";
+    ctx.fillRect(shipX, shipY, 250, 36);
+    ctx.fillStyle = "#3a4650";
+    ctx.fillRect(shipX + 10, shipY + 6, 150, 10);
+    ctx.fillStyle = "#243038";
+    ctx.fillRect(shipX + 168, shipY + 8, 54, 16);
+    ctx.fillStyle = "#6a3030";
+    ctx.fillRect(shipX + 40, shipY + 20, 28, 8);
+    ctx.fillStyle = Math.floor(time * 14) % 2 ? "#ffb060" : "#c45a20";
+    ctx.fillRect(shipX + 236, shipY + 10, 16, 12);
+    ctx.fillStyle = "#ff6a30";
+    ctx.fillRect(shipX + 250, shipY + 14, 10, 6);
+    if (t > 1.15) {
+      ctx.fillStyle = "#3a2a22";
+      ctx.fillRect(shipX + 30, ground - 16, 120, 16);
+      ctx.fillStyle = "#5a4030";
+      ctx.fillRect(shipX + 70, ground - 28, 14, 14);
+      ctx.fillStyle = "#8a4030";
+      ctx.fillRect(shipX + 110, ground - 22, 8, 8);
+      for (let i = 0; i < 12; i++) {
+        ctx.fillStyle = i % 2 ? "#6a5844" : "#3a3028";
+        ctx.fillRect(shipX + 20 + i * 14, ground - 6 - (i % 3) * 3, 4, 3);
+      }
+    }
+    drawText(ctx, t > 1.15 ? "IMPACT" : "HULL BREACH", 16, 18, t > 1.15 ? "#ff6a58" : "#f0c878");
+    drawText(ctx, "REACTOR RING LOST  ·  PLANETFALL", 16, 34, "#e0d2bc");
   }
 
   function smoothstep(edge0, edge1, x) {
@@ -2316,6 +2495,7 @@ export function createGame(canvas, audio, getSave, persist) {
     lctx.globalCompositeOperation = "source-over";
     ensureLightBuf();
     if (fullLight) fillLightBuf(6, 8, 11, 41);
+    else if (map.outdoor) fillLightBuf(16, 20, 30, 78);
     else fillLightBuf(10, 12, 16, 118);
 
     const z = zoom;
@@ -2440,6 +2620,10 @@ export function createGame(canvas, audio, getSave, persist) {
   function render() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
+    if (mode === "crash") {
+      drawCrash();
+      return;
+    }
     if (mode !== "play" && mode !== "pause" && mode !== "dying") {
       drawAttract();
       return;
@@ -2453,6 +2637,7 @@ export function createGame(canvas, audio, getSave, persist) {
     drawWorld();
     ctx.restore();
     drawLighting();
+    if (map.outdoor) drawPlanetHaze();
     if (player.hp < player.maxHp * 0.45 || player.hurt > 0) {
       const a = clamp((1 - player.hp / player.maxHp) * 0.7 + player.hurt * 0.3, 0, 0.65);
       ctx.fillStyle = `rgba(70, 0, 0, ${a * 0.35})`;
@@ -2494,6 +2679,11 @@ export function createGame(canvas, audio, getSave, persist) {
         syncHud();
       }
       audio.update(dt, player.hp < player.maxHp * 0.4, true);
+    } else if (mode === "crash") {
+      crashT -= dt;
+      time += dt;
+      shake = 10;
+      if (crashT <= 0) startDeck(4);
     } else if (mode === "dying") {
       player.crumple = Math.min(1, (player.crumple || 0) + dt * 1.5);
       player.lean = (player.lean || 0) + player.face * dt * 1.8;
@@ -2561,7 +2751,10 @@ export function createGame(canvas, audio, getSave, persist) {
       if (list[idx]) { player.gun = list[idx]; syncHud(); }
     }
   });
-  window.addEventListener("keyup", (e) => keys.delete(e.code));
+  window.addEventListener("keyup", (e) => {
+    keys.delete(e.code);
+    if (e.code === "KeyW" || e.code === "ArrowUp") stairJumpBlock = false;
+  });
 
   canvas.addEventListener("mousedown", (e) => {
     audio.unlock();
@@ -2693,6 +2886,7 @@ export function createGame(canvas, audio, getSave, persist) {
       document.getElementById("touch").classList.toggle("hidden", !(v && mode === "play"));
     },
     getMode: () => mode,
+    getDeck: () => currentDeck,
     getFps: () => fps,
     getPlayer: () => player,
     getMonsters: () => monsters,

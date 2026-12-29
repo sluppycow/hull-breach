@@ -252,7 +252,7 @@ document.getElementById("btn-resume").addEventListener("click", () => game.setPa
 document.getElementById("btn-abort").addEventListener("click", () => game.showMenu());
 document.getElementById("btn-retry").addEventListener("click", () => {
   audio.unlock();
-  game.startDeck(lastDeck);
+  game.startDeck(game.getDeck ? game.getDeck() : lastDeck);
 });
 document.getElementById("btn-dead-menu").addEventListener("click", () => game.showMenu());
 document.getElementById("btn-clear-menu").addEventListener("click", () => game.showMenu());
@@ -282,7 +282,7 @@ game.startDeck = (id, showcase) => {
 };
 document.getElementById("btn-retry").onclick = () => {
   audio.unlock();
-  game.startDeck(lastDeck);
+  game.startDeck(game.getDeck ? game.getDeck() : lastDeck);
 };
 
 window.addEventListener("resize", () => {

@@ -226,6 +226,10 @@ function parseDeck(def) {
           tile = T.AIR;
           monsters.push({ type: "splitjaw", x: cx, y: stand });
           break;
+        case "F":
+          tile = T.AIR;
+          pickups.push({ kind: "fuel", x: cx, y: stand - 14, taken: false });
+          break;
         default:
           throw new Error(`${def.id} bad glyph ${ch} at ${x},${y}`);
       }
@@ -246,6 +250,18 @@ function parseDeck(def) {
     d.seal = seal;
   }
 
+  if (!def.outdoor) scatterDressing(def, tiles, props, w, h);
+  else {
+    props.push({ kind: "wreck", x: spawn.x + 36, y: spawn.y });
+    props.push({ kind: "pod", x: spawn.x + 78, y: spawn.y });
+    for (let x = 8; x < w - 4; x += 7) {
+      let floor = -1;
+      for (let y = 0; y < h; y++) if (tiles[y][x] === T.FLOOR) { floor = y; break; }
+      if (floor < 1) continue;
+      props.push({ kind: "rock", x: x * TILE + 16, y: floor * TILE });
+    }
+  }
+
   return {
     ...def,
     w,
@@ -263,6 +279,23 @@ function parseDeck(def) {
     pxW: w * TILE,
     pxH: h * TILE,
   };
+}
+
+function scatterDressing(def, tiles, props, w, h) {
+  const taken = (x, y) => props.some((p) => Math.abs(p.x - (x * TILE + 16)) < 18 && Math.abs(p.y - y * TILE) < 8);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 2; x < w - 2; x++) {
+      if (tiles[y][x] !== T.AIR || tiles[y + 1][x] !== T.FLOOR) continue;
+      const n = (x * 19 + y * 47 + def.id * 13) & 255;
+      const stand = (y + 1) * TILE;
+      const cx = x * TILE + 16;
+      if (taken(x, y + 1)) continue;
+      if (n % 11 === 0) props.push({ kind: "puddle", x: cx, y: stand });
+      else if (n % 13 === 2) props.push({ kind: "debris", x: cx, y: stand });
+      else if (n % 17 === 4) props.push({ kind: "panel", x: cx, y: stand });
+      else if (n % 9 === 5) props.push({ kind: "cable", x: cx, y: stand });
+    }
+  }
 }
 
 const DECK1 = {
@@ -382,7 +415,73 @@ const DECK3 = {
   ],
 };
 
-export const DECKS = [DECK1, DECK2, DECK3].map(parseDeck);
+function planetRows() {
+  const W = 96;
+  const H = 20;
+  const grid = Array.from({ length: H }, () => Array(W).fill("."));
+  const ground = new Array(W).fill(15);
+  for (let x = 0; x < W; x++) {
+    let g = 15;
+    if (x >= 16 && x <= 20) g = 15 - (x - 15);
+    else if (x >= 21 && x <= 30) g = 10;
+    else if (x >= 31 && x <= 35) g = 10 + (x - 30);
+    else if (x >= 43 && x <= 46) g = 17;
+    else if (x === 47) g = 16;
+    else if (x >= 48 && x <= 58) g = 15;
+    else if (x >= 59 && x <= 62) g = 15 - (x - 58);
+    else if (x >= 63 && x <= 74) g = 11;
+    else if (x >= 75 && x <= 78) g = 11 + (x - 74);
+    ground[x] = g;
+  }
+  for (let y = 0; y < H; y++) {
+    grid[y][0] = "#";
+    grid[y][W - 1] = "#";
+  }
+  for (let x = 1; x < W - 1; x++) {
+    const g = ground[x];
+    const prev = ground[x - 1];
+    if (x > 1 && g === prev - 1) grid[g][x] = "/";
+    else if (x > 1 && g === prev + 1) grid[prev][x] = "\\";
+    else grid[g][x] = "=";
+    for (let y = g + 1; y < H; y++) grid[y][x] = "#";
+  }
+  const put = (x, ch) => {
+    const g = ground[x];
+    if (grid[g][x] !== "=") return;
+    grid[g - 1][x] = ch;
+  };
+  put(4, "@");
+  put(7, "E");
+  put(10, "*");
+  const fuels = [12, 14, 24, 28, 38, 50, 54, 66, 72, 84];
+  for (const x of fuels) put(x, "F");
+  put(22, "6");
+  put(40, "2");
+  put(52, "8");
+  put(70, "6");
+  put(33, "A");
+  put(60, "M");
+  put(80, "S");
+  return grid.map((row) => row.join(""));
+}
+
+const DECK4 = {
+  id: 4,
+  name: "CRASH SITE · ALIEN SURFACE",
+  blurb: "The ship is down. Fuel tubes are scattered across the rock. The pod will not lift without them.",
+  objective: "FUEL 0/10",
+  need: "fuel",
+  exitHint: "Return to the escape pod",
+  note: "SURFACE LOG: ATMOSPHERE THIN. KEEP THE LAMP ON.",
+  outdoor: true,
+  logs: [
+    "SURFACE LOG: ATMOSPHERE THIN. KEEP THE LAMP ON.",
+    "POD CHECKLIST: TEN FUEL TUBES. THEN BURN.",
+  ],
+  rows: planetRows(),
+};
+
+export const DECKS = [DECK1, DECK2, DECK3, DECK4].map(parseDeck);
 
 export function cloneDeck(id) {
   const src = DECKS.find((d) => d.id === id) || DECKS[0];

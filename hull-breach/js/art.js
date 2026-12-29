@@ -85,6 +85,10 @@ export function drawColumn(ctx, map, tx, ty, camX, camY, time) {
 }
 
 export function drawStationBackdrop(ctx, map, camX, camY, viewW, viewH, time) {
+  if (map.outdoor) {
+    drawPlanetBackdrop(ctx, map, camX, camY, viewW, viewH, time);
+    return;
+  }
   const left = Math.floor(camX) - 8;
   const top = Math.floor(camY) - 8;
   const right = Math.ceil(camX + viewW) + 8;
@@ -126,6 +130,35 @@ export function drawStationBackdrop(ctx, map, camX, camY, viewW, viewH, time) {
     ctx.fillStyle = "#1a2228";
     ctx.fillRect(gx, gy, 2, 14);
   }
+}
+
+function drawPlanetBackdrop(ctx, map, camX, camY, viewW, viewH, time) {
+  ctx.fillStyle = "#07060c";
+  ctx.fillRect(Math.round(-camX) - 8, Math.round(-camY) - 8, Math.round(viewW + map.pxW), Math.round(viewH + map.pxH));
+  ctx.fillStyle = "#12101a";
+  ctx.fillRect(Math.round(-camX) - 8, Math.round(viewH * 0.42 - camY * 0.2), Math.round(viewW + 40), Math.round(viewH));
+  for (let i = 0; i < 70; i++) {
+    const sx = ((i * 89 + 17) % Math.max(40, map.pxW)) - camX * 0.15;
+    const sy = ((i * 47 + 9) % Math.max(24, map.pxH * 0.45)) - camY * 0.08;
+    const tw = (Math.sin(time * 1.4 + i) + 1) * 0.5;
+    ctx.fillStyle = tw > 0.7 ? "#d8d0c0" : "#6a6870";
+    ctx.fillRect(Math.round(sx), Math.round(sy), 1, 1);
+  }
+  const ridge = -camX * 0.35;
+  for (let i = -2; i < 24; i++) {
+    const rx = Math.round(i * 38 + ridge);
+    const rh = 28 + ((i * 13) % 22);
+    const ry = Math.round(viewH * 0.58 - camY * 0.25);
+    ctx.fillStyle = "#161218";
+    ctx.fillRect(rx, ry - rh, 26, rh + 40);
+    ctx.fillStyle = "#221c22";
+    ctx.fillRect(rx + 4, ry - rh + 4, 8, 6);
+    ctx.fillStyle = "#0c0a10";
+    ctx.fillRect(rx + 16, ry - 8, 10, 18);
+  }
+  ctx.fillStyle = "rgba(48, 40, 36, 0.28)";
+  const fog = Math.round(viewH * 0.62 - camY * 0.1 + Math.sin(time * 0.4) * 3);
+  ctx.fillRect(Math.round(-camX), fog, Math.round(viewW + 20), 16);
 }
 
 function pxHash(tx, ty, px, py) {
@@ -203,6 +236,16 @@ function paintWallPlate(ctx, tx, ty, x, y, n, deep) {
     rect(ctx, x + 19, y + 16, 1, 6, "#2a0c10");
     rect(ctx, x + 17, y + 20, 3, 1, "#1a080a");
   }
+  if (n % 5 === 3) {
+    rect(ctx, x + 4, y + 4, TILE - 8, 1, "#2a333c");
+    rect(ctx, x + 6, y + 5, 1, 8, "#1c242c");
+    rect(ctx, x + 7, y + 12, 10, 1, "#3a241c");
+  }
+  if (n % 7 === 4) {
+    rect(ctx, x + 3, y + 8, 6, 10, "#0a0c0e");
+    rect(ctx, x + 4, y + 9, 4, 1, "#3a444e");
+    rect(ctx, x + 4, y + 12, 4, 1, "#243038");
+  }
   if (n % 4 === 2) {
     rect(ctx, x + 20, y + 22, 1, 1, "#3a444e");
     rect(ctx, x + 22, y + 8, 3, 1, "#2a333c");
@@ -213,9 +256,79 @@ function paintWallPlate(ctx, tx, ty, x, y, n, deep) {
   }
 }
 
+function paintPlanetTile(ctx, map, tx, ty, x, y, tile, n) {
+  if (tile === T.AIR || tile === T.EXIT || tile === T.DOOR || tile === T.LOCKED) {
+    if (tile === T.EXIT) {
+      rect(ctx, x + 6, y + 10, 20, 16, "#243038");
+      rect(ctx, x + 8, y + 12, 16, 4, "#3a6a58");
+    }
+    return;
+  }
+  if (tile === T.WALL) {
+    const deep = ty > 0 && tileAt(map, tx, ty - 1) === T.WALL;
+    rect(ctx, x, y, TILE, TILE, deep ? "#14100e" : "#1c1612");
+    for (let py = 0; py < TILE; py++) {
+      for (let px = 0; px < TILE; px++) {
+        const g = pxHash(tx, ty, px, py);
+        if ((g & 15) === 0) rect(ctx, x + px, y + py, 1, 1, "#0c0a08");
+        else if ((g & 15) === 5) rect(ctx, x + px, y + py, 1, 1, "#221c18");
+        else if ((g & 31) === 9) rect(ctx, x + px, y + py, 2, 1, "#2a221c");
+      }
+    }
+    if ((ty + n) % 3 === 0) rect(ctx, x, y + 10 + (n % 6), TILE, 1, "#1a1410");
+    if (!deep) {
+      rect(ctx, x, y, TILE, 2, "#3a3028");
+      rect(ctx, x + (n % 12), y + 3, 8, 2, "#2a221c");
+    }
+    if (n % 5 === 0) {
+      rect(ctx, x + 6, y + 14, 3, 8, "#0e0c0a");
+      rect(ctx, x + 18, y + 8, 2, 10, "#2c241e");
+    }
+    return;
+  }
+  if (tile === T.FLOOR) {
+    rect(ctx, x, y, TILE, TILE, "#1c1612");
+    rect(ctx, x, y, TILE, 2, "#6a5a48");
+    rect(ctx, x, y + 2, TILE, 2, "#3a3028");
+    const lip = (n % 5) - 2;
+    rect(ctx, x, y + 4, TILE, 1, "#2a221c");
+    if (lip > 0) rect(ctx, x + 4, y + 1, 10, 1, "#8a7460");
+    for (let px = 0; px < TILE; px++) {
+      const g = pxHash(tx, ty, px, 6);
+      if ((g & 7) === 0) rect(ctx, x + px, y + 6 + (g % 3), 1, 1, "#2a221c");
+      if ((g & 11) === 3) rect(ctx, x + px, y + 12, 2, 1, "#3a2a22");
+    }
+    if (n % 4 === 0) {
+      rect(ctx, x + 6, y + 8, 12, 2, "#2a1418");
+      rect(ctx, x + 8, y + 9, 6, 1, "#4a2024");
+    }
+    if (n % 6 === 1) rect(ctx, x + 18, y + 5, 6, 3, "#14100e");
+    rect(ctx, x, y + TILE - 3, TILE, 3, "#0c0a08");
+    return;
+  }
+  if (tile === T.STAIR_R || tile === T.STAIR_L) {
+    rect(ctx, x, y, TILE, TILE, "#14100e");
+    for (let i = 0; i < 4; i++) {
+      const step = tile === T.STAIR_R ? i : 3 - i;
+      const sx = x + i * 8;
+      const sy = y + 24 - step * 8;
+      rect(ctx, sx, sy, 8, 8, "#2a221c");
+      rect(ctx, sx, sy, 8, 2, "#6a5844");
+      rect(ctx, sx + 1, sy + 3, 4, 1, "#3a3028");
+      rect(ctx, sx + 2, sy + 5, 3, 1, "#1a1410");
+      if ((i + n) % 2 === 0) rect(ctx, sx + 5, sy + 2, 2, 1, "#4a3c30");
+    }
+    return;
+  }
+}
+
 function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
   const tile = tileAt(map, tx, ty);
   const n = hash(tx, ty);
+  if (map.outdoor) {
+    paintPlanetTile(ctx, map, tx, ty, x, y, tile, n);
+    return;
+  }
 
   if (!baseOnly && tile === T.PIPE) {
     if ((tx + Math.floor(time * 3)) % 5 === 0) {
@@ -317,6 +430,14 @@ function paintTile(ctx, map, tx, ty, x, y, time, baseOnly = false) {
     if (n % 9 === 0) {
       rect(ctx, x + 4, y + 10, 2, 8, "#1a1410");
       rect(ctx, x + 5, y + 10, 1, 8, "#2a221c");
+    }
+    if (n % 8 === 4) {
+      rect(ctx, x + 2, y - 1, 14, 2, "#2a333c");
+      rect(ctx, x + 3, y, 8, 1, "#4a5560");
+    }
+    if (n % 10 === 6) {
+      rect(ctx, x + 8, y + 3, 16, 2, "#1a1014");
+      rect(ctx, x + 10, y + 3, 8, 1, "#3a1820");
     }
     const left = tileAt(map, tx - 1, ty);
     const right = tileAt(map, tx + 1, ty);

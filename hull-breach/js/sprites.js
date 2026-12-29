@@ -1472,6 +1472,58 @@ export function drawProp(ctx, prop, time) {
       return buf;
     });
     ctx.drawImage(canvas, x - 10, y - 9);
+    return;
+  }
+  if (prop.kind === "cable") {
+    rect(ctx, x - 1, y - 28, 2, 28, "#1a1410");
+    rect(ctx, x, y - 28, 1, 28, "#3a3028");
+    rect(ctx, x - 4, y - 18, 8, 1, "#2a221c");
+    rect(ctx, x + 2, y - 10, 1, 8, "#4a3024");
+    return;
+  }
+  if (prop.kind === "puddle") {
+    rect(ctx, x - 12, y - 3, 24, 3, "#1a1014");
+    rect(ctx, x - 10, y - 2, 18, 1, "#3a1820");
+    rect(ctx, x - 6, y - 3, 6, 1, "#5a2428");
+    rect(ctx, x + 4, y - 2, 4, 1, "#2a3840");
+    return;
+  }
+  if (prop.kind === "panel") {
+    rect(ctx, x - 8, y - 16, 16, 14, "#12181e");
+    rect(ctx, x - 7, y - 15, 14, 2, "#3a444e");
+    rect(ctx, x - 6, y - 11, 8, 1, "#1c242c");
+    rect(ctx, x + 2, y - 8, 4, 4, "#0a0d10");
+    rect(ctx, x - 5, y - 6, 3, 1, "#5a3428");
+    return;
+  }
+  if (prop.kind === "rock") {
+    rect(ctx, x - 14, y - 16, 28, 16, "#1a1614");
+    rect(ctx, x - 12, y - 22, 16, 8, "#2a2420");
+    rect(ctx, x - 10, y - 20, 8, 3, "#3a342c");
+    rect(ctx, x + 2, y - 12, 10, 8, "#241e1a");
+    rect(ctx, x - 8, y - 8, 4, 2, "#4a4034");
+    rect(ctx, x + 6, y - 6, 3, 2, "#12100e");
+    return;
+  }
+  if (prop.kind === "wreck") {
+    rect(ctx, x - 46, y - 28, 92, 28, "#141a20");
+    rect(ctx, x - 42, y - 24, 54, 12, "#2c3640");
+    rect(ctx, x - 38, y - 22, 20, 3, "#4a5560");
+    rect(ctx, x + 10, y - 20, 22, 8, "#3a241c");
+    rect(ctx, x - 28, y - 36, 16, 10, "#243038");
+    rect(ctx, x + 24, y - 14, 12, 6, "#6a3030");
+    rect(ctx, x - 8, y - 18, 6, 6, "#8a3030");
+    rect(ctx, x - 44, y - 4, 86, 3, "#0c1014");
+    rect(ctx, x + 30, y - 32, 4, 18, "#1c242c");
+    return;
+  }
+  if (prop.kind === "pod") {
+    rect(ctx, x - 16, y - 28, 32, 28, "#243038");
+    rect(ctx, x - 12, y - 24, 24, 10, "#1a2830");
+    rect(ctx, x - 8, y - 22, 8, 6, "#3a6a58");
+    rect(ctx, x - 14, y - 6, 28, 4, "#3a444e");
+    rect(ctx, x - 4, y - 30, 8, 3, "#8a96a2");
+    return;
   }
 }
 
@@ -1509,6 +1561,14 @@ export function drawPickup(ctx, p, time) {
     rect(ctx, x - 5, y - 4, 10, 1, "#efe6d6");
     rect(ctx, x - 1, y - 3, 2, 6, "#a32828");
     rect(ctx, x - 3, y - 1, 6, 2, "#a32828");
+  } else if (p.kind === "fuel") {
+    rect(ctx, x - 4, y - 8, 8, 16, "#1a140c");
+    rect(ctx, x - 3, y - 7, 6, 14, "#6a5430");
+    rect(ctx, x - 3, y - 7, 6, 2, "#c4a060");
+    rect(ctx, x - 2, y - 4, 4, 8, "#3a6a48");
+    rect(ctx, x - 1, y - 3, 2, 6, "#8fd0a8");
+    rect(ctx, x - 3, y + 5, 6, 2, "#2a2010");
+    rect(ctx, x - 1, y - 9, 2, 2, "#8a96a2");
   }
 }
 

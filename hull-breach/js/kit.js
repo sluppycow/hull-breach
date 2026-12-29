@@ -7,6 +7,7 @@ export const ITEMS = {
   medkit: { id: "medkit", name: "TRAUMA KIT", weight: 0.7, use: "any" },
   ammo: { id: "ammo", name: "AMMO", weight: 0.03, use: null },
   scrap: { id: "scrap", name: "SCRAP", weight: 0.05, use: null },
+  fuel: { id: "fuel", name: "FUEL TUBE", weight: 0.35, use: null },
 };
 
 export const LIMBS = ["head", "torso", "arms", "legs"];
@@ -58,6 +59,7 @@ export function totalWeight(player, save, guns) {
   const inv = player.inv || freshInv();
   for (const id of ["bandage", "splint", "painkillers", "medkit"]) kg += (inv[id] || 0) * ITEMS[id].weight;
   kg += (save.scrap || 0) * ITEMS.scrap.weight;
+  kg += (inv.fuel || 0) * ITEMS.fuel.weight;
   return kg;
 }
 

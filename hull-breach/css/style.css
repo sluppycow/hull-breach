@@ -398,6 +398,7 @@ h2 {
   height: 62px;
   margin: -31px 0 0 -31px;
   border: 3px solid #3dcc62;
+  border-radius: 50%;
   box-shadow: inset 0 0 0 2px #14301c, 0 0 0 2px #0a1810;
   pointer-events: none;
 }
@@ -432,8 +433,8 @@ h2 {
 
 .tbtn {
   position: absolute;
-  width: 50px;
-  height: 46px;
+  width: 58px;
+  height: 54px;
   font-size: 7px;
   letter-spacing: 0.04em;
   color: #fff4d8;
@@ -474,7 +475,8 @@ h2 {
   top: calc(92px + var(--safe-t));
   width: 52px;
 }
-.tbtn.stair { width: 48px; height: 40px; }
+.tbtn .pico { width: 22px; height: 22px; }
+.tbtn.stair { width: 54px; height: 48px; }
 .tbtn[data-act="stair-up"] { left: calc(14px + var(--safe-l)); bottom: calc(128px + var(--safe-b)); }
 .tbtn[data-act="stair-down"] { left: calc(66px + var(--safe-l)); bottom: calc(128px + var(--safe-b)); }
 
@@ -601,7 +603,7 @@ h2 {
   #ammo-pix { width: 78px; }
   .hud-right { margin-right: 40px; }
   .crt-bar { font-size: 8px; }
-  .tbtn { width: 48px; height: 44px; }
+  .tbtn { width: 54px; height: 50px; }
   .tbtn.jump, .tbtn.crouch { right: calc(118px + var(--safe-r)); }
   .tbtn[data-act="reload"], .tbtn.light { right: calc(170px + var(--safe-r)); }
   .tbtn.use { right: calc(12px + var(--safe-r)); bottom: calc(118px + var(--safe-b)); }
