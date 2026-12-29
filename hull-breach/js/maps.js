@@ -343,40 +343,65 @@ function clearApproaches(map) {
   map.notes = (map.notes || []).filter((n) => !inApproach(spots, n.x, n.y) && map.props.some((prop) => prop.kind === "console" && Math.abs(prop.x - n.x) < 6));
 }
 
+function nearRouteTile(map, tx, ty, reach) {
+  for (let y = Math.max(0, ty - reach); y <= Math.min(map.h - 1, ty + reach); y++) {
+    for (let x = Math.max(0, tx - reach); x <= Math.min(map.w - 1, tx + reach); x++) {
+      const tile = map.tiles[y][x];
+      if (tile === T.DOOR || tile === T.LOCKED || tile === T.EXIT || tile === T.LADDER || isStairTile(tile)) return true;
+    }
+  }
+  for (const door of map.doors || []) {
+    if (Math.abs(door.tx - tx) <= reach && Math.abs(door.ty - ty) <= reach) return true;
+  }
+  return false;
+}
+
 function scatterGrowths(map) {
   const growths = [];
   if (map.outdoor) return growths;
   const spots = approachSpots(map);
   for (let y = 1; y < map.h - 1; y++) {
-    for (let x = 2; x < map.w - 2; x++) {
+    for (let x = 1; x < map.w - 1; x++) {
       if (map.tiles[y][x] !== T.AIR && map.tiles[y][x] !== T.VENT) continue;
+      if (nearRouteTile(map, x, y, 4)) continue;
       const n = (x * 41 + y * 67 + map.id * 23) & 255;
       const ceil = map.tiles[y - 1][x] === T.WALL;
       const left = map.tiles[y][x - 1] === T.WALL;
       const right = map.tiles[y][x + 1] === T.WALL;
+      if (!ceil && !left && !right) continue;
+      const corner = (left || right) && ceil;
+      if (corner) {
+        if (n % 3 !== 1) continue;
+      } else if (ceil) {
+        if (n % 4 !== 2) continue;
+      } else if (n % 4 !== 1) continue;
       const floor = map.tiles[y + 1][x] === T.FLOOR || isStairTile(map.tiles[y + 1][x]);
-      const corner = (left || right) && (ceil || floor);
-      const wallFace = (left || right) && !floor;
-      const corridor = floor && map.tiles[y][x] === T.AIR;
-      if (!ceil && !corner && !wallFace && !corridor) continue;
-      if (corridor && !ceil && !corner) {
-        if (n % 5 !== 2) continue;
-      } else if (wallFace && !ceil && !corner) {
-        if (n % 6 !== 1) continue;
-      } else if (n % 7 !== 1 && n % 9 !== 3) continue;
-      const gx = x * TILE + 6 + (n % 18);
-      const gy = corridor && !ceil
-        ? (y + 1) * TILE - 52 - (n % 16)
-        : ceil ? y * TILE + 10 + (n % 6) : wallFace && !corner ? y * TILE + 16 + (n % 10) : (y + 1) * TILE - 18;
-      const stand = floor ? (y + 1) * TILE : gy + 24;
-      if (inApproach(spots, gx, stand)) continue;
+      let gx;
+      let gy;
+      let side;
+      if (ceil && !left && !right) {
+        gx = x * TILE + 12 + (n % 8);
+        gy = y * TILE + 4;
+        side = "ceil";
+      } else if (left) {
+        gx = x * TILE + 3;
+        gy = floor ? (y + 1) * TILE - 44 - (n % 6) : y * TILE + 14 + (n % 6);
+        side = "left";
+      } else {
+        gx = (x + 1) * TILE - 3;
+        gy = floor ? (y + 1) * TILE - 44 - (n % 6) : y * TILE + 14 + (n % 6);
+        side = "right";
+      }
+      if (inApproach(spots, gx, gy + 18)) continue;
+      if (growths.some((g) => Math.abs(g.x - gx) < 56 && Math.abs(g.y - gy) < 28)) continue;
       growths.push({
         x: gx,
         y: gy,
         seed: n,
-        ceil,
+        ceil: side === "ceil",
+        side,
         corner,
-        flip: (n & 2) === 0,
+        flip: side === "left",
       });
     }
   }

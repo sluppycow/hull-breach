@@ -1,4 +1,4 @@
-import { TILE, T, cloneDeck, tileSolid, tileAt, tileBlocksLight, stairSurfaceY } from "./maps.js";
+import { TILE, T, cloneDeck, tileSolid, tileAt, tileBlocksLight, stairSurfaceY, isStairTile } from "./maps.js";
 import { GUNS, smokeColor } from "./save.js";
 import { drawText } from "./font.js";
 import {
@@ -7,7 +7,7 @@ import {
 } from "./kit.js";
 import {
   drawColumn, drawDoor, drawProp, drawCorpse, drawPickup, drawPlayer, drawMonster,
-  bakeMapLayer, drawLiveTiles, drawStationBackdrop, drawGrowths, drawBlood, drawCrashScene,
+  bakeMapLayer, drawLiveTiles, drawStationBackdrop, drawGrowths, drawGrowthGlows, drawBlood, drawCrashScene,
   drawCasing, drawGunIcon, drawEyeGlints, drawTitleScene, drawClimbGrip, LAMP_PAL, PLAYER_H, gunLength,
 } from "./art.js";
 
@@ -339,7 +339,7 @@ export function createGame(canvas, audio, getSave, persist) {
   function maxHp() { return 150 + save().upgrades.armor * 22; }
   function medCap() { return 1 + save().upgrades.meds; }
   function lampRange() { return 560 + save().upgrades.lamp * 22; }
-  function lampHalf() { return 0.64 + save().upgrades.lamp * 0.02; }
+  function lampHalf() { return 0.30 + save().upgrades.lamp * 0.015; }
   function bodyH() { return player && player.crouch ? 40 : 60; }
   function viewZoom() {
     if (closeup > 0) return Math.max(1, Math.round(closeup));
@@ -373,9 +373,8 @@ export function createGame(canvas, audio, getSave, persist) {
         list.push({ x1: box.x1, y1: box.y0, x2: box.x1, y2: box.y1 });
       };
       add(segs);
-      // Low loot sits on the deck and should not carve a rectangular notch out of the beam.
-      const loot = p.kind === "crate" || p.kind === "medcrate" || p.kind === "ammocase" || p.kind === "supply";
-      if (!loot) add(lightSegs);
+      // Flashlight occlusion is walls, floors, and doors only. Props must not
+      // shear the cone into a flat shelf or leave the deck in shadow.
     }
   }
 
@@ -2329,7 +2328,7 @@ export function createGame(canvas, audio, getSave, persist) {
       const sameLevel = Math.abs((m.ceil ? floorYAt(m.x, m.y) : m.y) - player.y) < 48;
       const dist = Math.abs(player.x - m.x);
       const lit = inBeam(m);
-      m.eyesLit = m.type === "stalker" || m.type === "hound" ? (lit || dist < 70) : lit;
+      m.eyesLit = lit;
       m.shriek = Math.max(0, (m.shriek || 0) - dt);
       if (m.type === "fused" && !m.awake && (lit || dist < 64)) {
         m.awake = true;
@@ -2651,6 +2650,7 @@ export function createGame(canvas, audio, getSave, persist) {
     const worldW = VIEW_W / zoom;
     const worldH = VIEW_H / zoom;
     drawStationBackdrop(ctx, map, cam.x, cam.y, worldW, worldH, time);
+    ctx.imageSmoothingEnabled = false;
     if (mapLayer) ctx.drawImage(mapLayer, Math.round(-cam.x), Math.round(-cam.y));
     drawLiveTiles(ctx, map, cam.x, cam.y, worldW, worldH, time);
     drawGrowths(ctx, map, cam.x, cam.y, worldW, worldH, time);
@@ -2776,6 +2776,8 @@ export function createGame(canvas, audio, getSave, persist) {
     beamTint = document.createElement("canvas");
     beamMask.width = beamTint.width = VIEW_W;
     beamMask.height = beamTint.height = VIEW_H;
+    beamMask.getContext("2d").imageSmoothingEnabled = false;
+    beamTint.getContext("2d").imageSmoothingEnabled = false;
     beamMaskImg = beamMask.getContext("2d").createImageData(VIEW_W, VIEW_H);
     beamTintImg = beamTint.getContext("2d").createImageData(VIEW_W, VIEW_H);
     beamBox = null;
@@ -2812,10 +2814,40 @@ export function createGame(canvas, audio, getSave, persist) {
     if (ad > field.half + 0.04) return 0;
     const occ = occDistance(field.samples, angle);
     if (dist > occ + 5) return 0;
-    const rangeFade = 1 - smoothstep(field.fadeStart, field.fadeEnd, dist);
-    const edgeFade = 1 - smoothstep(field.half - 0.045, field.half + 0.02, ad);
+    const cone = beamConeFade(ad, dist, field.half, field.fadeEnd);
     const occFade = dist > occ - 6 ? clamp((occ + 4 - dist) / 10, 0, 1) : 1;
-    return rangeFade * edgeFade * occFade;
+    return cone * occFade;
+  }
+
+  function beamConeFade(ad, dist, half, range) {
+    if (dist > range || ad > half + 0.045) return 0;
+    const core = half * 0.26;
+    let cone = 1;
+    if (ad > core) {
+      const t = clamp((ad - core) / Math.max(1e-4, half + 0.04 - core), 0, 1);
+      const s = t * t * (3 - 2 * t);
+      cone = (1 - s) * (1 - 0.35 * s);
+    }
+    const distFade = 1 - 0.74 * smoothstep(range * 0.07, range * 0.98, dist);
+    const near = 0.72 + 0.28 * (1 - smoothstep(6, range * 0.24, dist));
+    return cone * distFade * near;
+  }
+
+  function floorBeamAt(field, wx, surface) {
+    const wy = surface - 1.5;
+    const dx = wx - field.ox;
+    const dy = wy - field.oy;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1) return 1;
+    const angle = Math.atan2(dy, dx);
+    const ad = Math.abs(angDiff(angle, field.aim));
+    if (ad > field.half + 0.05) return 0;
+    const occ = occDistance(field.samples, angle);
+    // The floor is the hit. Light the catwalk the ray lands on, not the deck below.
+    if (dist > occ + 7) return 0;
+    const cone = beamConeFade(ad, dist, field.half, field.fadeEnd);
+    const occFade = dist > occ - 5 ? clamp((occ + 5 - dist) / 10, 0, 1) : 1;
+    return cone * occFade;
   }
 
   function paintFadedBeam(pts, ox, oy, z, sx, sy) {
@@ -2827,7 +2859,6 @@ export function createGame(canvas, audio, getSave, persist) {
     const range = lampRange();
     const field = {
       ox, oy, aim: player.aim, half: lampHalf(), samples,
-      fadeStart: range * 0.74,
       fadeEnd: range * 1.0,
     };
     const mctx = beamMask.getContext("2d");
@@ -2861,11 +2892,8 @@ export function createGame(canvas, audio, getSave, persist) {
     const x1 = Math.min(VIEW_W - 1, Math.ceil(originX + reach));
     const y1 = Math.min(VIEW_H - 1, Math.ceil(originY + reach));
     beamBox = { x0, y0, x1, y1 };
-    const aimCos = Math.cos(field.aim);
-    const aimSin = Math.sin(field.aim);
     const invZ = 1 / z;
     const fadeEnd = field.fadeEnd;
-    const fadeStart = field.fadeStart;
     const half = field.half;
     const grainT = (time * 20) | 0;
     const stamp = (x, y, inten) => {
@@ -2891,30 +2919,13 @@ export function createGame(canvas, audio, getSave, persist) {
       tintImg.data[i + 2] = tint[2];
       tintImg.data[i + 3] = (inten * 34) | 0;
     };
-    const sinOuter = Math.sin(half + 0.02);
-    const sinEdge = Math.sin(Math.max(0.05, half - 0.045));
     const fadeAt = (wx, wy) => {
       const dx = wx - ox;
       const dy = wy - oy;
       const dist = Math.sqrt(dx * dx + dy * dy);
       if (dist < 1) return 1;
-      if (dist > fadeEnd) return 0;
-      const sideAbs = Math.abs(dx * aimSin - dy * aimCos);
-      if (sideAbs > dist * sinOuter) return 0;
-      let rangeFade = 1;
-      if (dist > fadeStart) {
-        const t = (dist - fadeStart) / ((fadeEnd - fadeStart) || 1e-6);
-        const u = t < 0 ? 0 : t > 1 ? 1 : t;
-        rangeFade = 1 - u * u * (3 - 2 * u);
-      }
-      let edgeFade = 1;
-      const edgePx = dist * sinEdge;
-      if (sideAbs > edgePx) {
-        const t = (sideAbs - edgePx) / Math.max(1e-4, dist * (sinOuter - sinEdge));
-        const u = t < 0 ? 0 : t > 1 ? 1 : t;
-        edgeFade = 1 - u * u * (3 - 2 * u);
-      }
-      return rangeFade * edgeFade;
+      const ad = Math.abs(angDiff(Math.atan2(dy, dx), field.aim));
+      return beamConeFade(ad, dist, half, fadeEnd);
     };
     if (!beamPoly) beamPoly = [];
     beamPoly.length = 0;
@@ -2954,35 +2965,34 @@ export function createGame(canvas, audio, getSave, persist) {
         }
       }
     }
-    // Light the walking face of floor tiles the beam reaches. The tile still
-    // blocks the deck below, so only the visible catwalk surface is filled.
+    // Light the catwalk the cone actually lands on: surface plus the grating
+    // face, fading with depth so the beam does not end in a flat black cut.
     if (map) {
-      const ty0 = Math.max(0, Math.floor((cam.y + y0 * invZ) / TILE));
-      const ty1 = Math.min(map.h - 1, Math.floor((cam.y + y1 * invZ) / TILE));
+      const ty0 = Math.max(0, Math.floor((cam.y + y0 * invZ) / TILE) - 1);
+      const ty1 = Math.min(map.h - 1, Math.floor((cam.y + y1 * invZ) / TILE) + 1);
       const tx0 = Math.max(0, Math.floor((cam.x + x0 * invZ) / TILE));
       const tx1 = Math.min(map.w - 1, Math.floor((cam.x + x1 * invZ) / TILE));
       for (let ty = ty0; ty <= ty1; ty++) {
-        const surface = ty * TILE;
-        const sampleY = Math.max(0, Math.min(VIEW_H - 1, Math.round(sy(surface - 2))));
-        const py0 = Math.max(y0, Math.floor(sy(surface)));
-        const py1 = Math.min(y1, Math.ceil(sy(surface + TILE)));
         for (let tx = tx0; tx <= tx1; tx++) {
-          if (tileAt(map, tx, ty) !== T.FLOOR) continue;
+          const tile = tileAt(map, tx, ty);
+          if (tile !== T.FLOOR && !isStairTile(tile)) continue;
           const px0 = Math.max(x0, Math.floor(sx(tx * TILE)));
-          const px1 = Math.min(x1, Math.ceil(sx(tx * TILE + TILE)));
+          const px1 = Math.min(x1, Math.ceil(sx((tx + 1) * TILE)));
           for (let x = px0; x <= px1; x++) {
-            const above = mask.data[(sampleY * VIEW_W + x) * 4 + 3] / 268;
-            if (above <= 0.01) continue;
-            for (let y = py0; y <= py1; y++) {
+            const wx = cam.x + (x + 0.5) * invZ;
+            const surface = isStairTile(tile) ? stairSurfaceY(tile, tx, ty, wx) : ty * TILE;
+            const hit = floorBeamAt(field, wx, surface);
+            if (hit <= 0.02) continue;
+            const pyTop = Math.max(y0, Math.floor(sy(surface - 1)));
+            const pyBot = Math.min(y1, Math.ceil(sy(surface + TILE - 1)));
+            for (let y = pyTop; y <= pyBot; y++) {
               const wy = cam.y + (y + 0.5) * invZ;
-              const depth = Math.max(0, wy - surface);
-              stamp(x, y, above * Math.max(0.16, 1 - depth / 34));
-            }
-            // Soften the hard floor-step clip with a dithered falloff under the lip.
-            const lip = Math.min(VIEW_H - 1, py1 + 1);
-            for (let y = lip; y <= Math.min(VIEW_H - 1, lip + 16); y++) {
-              const fade = above * (0.34 - (y - lip) * 0.02);
-              if (fade > 0.015) stamp(x, y, fade);
+              const depth = wy - surface;
+              let face = 1;
+              if (depth > 2) face = Math.max(0.78, 1 - (depth - 2) / 28);
+              else if (depth < -1) face = 0.7;
+              // Floor art is dark brown; a partial punch still reads as black.
+              stamp(x, y, Math.min(1, Math.max(hit * face, hit * 0.92)));
             }
           }
         }
@@ -3002,6 +3012,31 @@ export function createGame(canvas, audio, getSave, persist) {
   function fillLightBuf(r, g, b, a) {
     const packed = ((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
     new Uint32Array(lightBuf.data.buffer).fill(packed >>> 0);
+  }
+  function punchEllipse(ox, oy, rx, ry, alpha) {
+    const x0 = Math.max(0, Math.floor(ox - rx));
+    const y0 = Math.max(0, Math.floor(oy - ry));
+    const x1 = Math.min(VIEW_W - 1, Math.ceil(ox + rx));
+    const y1 = Math.min(VIEW_H - 1, Math.ceil(oy + ry));
+    const data = lightBuf.data;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const nx = (x + 0.5 - ox) / rx;
+        const ny = (y + 0.5 - oy) / ry;
+        const d = Math.hypot(nx, ny);
+        if (d > 1) continue;
+        const t = 1 - d;
+        const steps = 4;
+        const scaled = t * steps;
+        const base = Math.floor(scaled);
+        const frac = scaled - base;
+        const dither = ((x & 1) + ((y & 1) << 1)) / 4;
+        const q = (base + (frac > dither ? 1 : 0)) / steps;
+        if (q <= 0) continue;
+        const i = (y * VIEW_W + x) * 4 + 3;
+        data[i] = Math.round(data[i] * (1 - alpha * q));
+      }
+    }
   }
   function punchLight(ox, oy, radius, alpha) {
     const x0 = Math.max(0, Math.floor(ox - radius));
@@ -3046,30 +3081,259 @@ export function createGame(canvas, audio, getSave, persist) {
     }
   }
 
+  function glowDot(x, y, color, size) {
+    const px = Math.round(x);
+    const py = Math.round(y);
+    const s = Math.max(1, size | 0);
+    ctx.fillStyle = color;
+    ctx.fillRect(px, py, s, s);
+  }
+
+  function pixelHalo(cx, cy, rgb, radius, alpha) {
+    const r = Math.max(2, Math.round(radius));
+    const ox = Math.round(cx);
+    const oy = Math.round(cy);
+    for (let y = -r; y <= r; y++) {
+      for (let x = -r; x <= r; x++) {
+        const d = Math.hypot(x, y);
+        if (d < 1.2 || d > r) continue;
+        const t = 1 - d / r;
+        if (((x + y) & 1) === 0 && t < 0.62) continue;
+        ctx.fillStyle = `rgba(${rgb},${(alpha * t * t).toFixed(3)})`;
+        ctx.fillRect(ox + x, oy + y, 1, 1);
+      }
+    }
+  }
+
+  function drawDarkGlows(sx, sy, z) {
+    const pulse = 0.55 + 0.45 * Math.abs(Math.sin(time * 3.2));
+    const lootGlow = {
+      crate: "196, 156, 84",
+      locker: "150, 168, 180",
+      medcrate: "196, 78, 72",
+      ammocase: "196, 156, 72",
+      supply: "120, 168, 140",
+      console: "90, 190, 140",
+    };
+    ctx.save();
+    ctx.setTransform(z, 0, 0, z, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    for (const p of map.props) {
+      if (!lootGlow[p.kind]) continue;
+      const x = sx(p.x);
+      const y = sy(p.y - 12);
+      if (x < -20 || y < -20 || x > VIEW_W + 20 || y > VIEW_H + 20) continue;
+      ctx.globalAlpha = p.kind === "console" ? 0.5 : 0.48;
+      drawProp(ctx, { ...p, x: p.x - cam.x, y: p.y - cam.y }, time);
+    }
+    for (const p of map.pickups) {
+      if (p.taken) continue;
+      const keyish = p.kind === "key" || p.kind === "cell" || p.kind === "fuel";
+      const loot = p.kind === "ammo" || p.kind === "med" || p.kind === "scrap";
+      if (!keyish && !loot) continue;
+      const x = sx(p.x);
+      const y = sy(p.y);
+      if (x < -16 || y < -16 || x > VIEW_W + 16 || y > VIEW_H + 16) continue;
+      ctx.globalAlpha = keyish ? 0.62 + pulse * 0.22 : 0.46;
+      drawPickup(ctx, { ...p, x: p.x - cam.x, y: p.y - cam.y }, time);
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+
+    for (const p of map.props) {
+      const rgb = lootGlow[p.kind];
+      if (!rgb) continue;
+      const x = sx(p.x);
+      const y = sy(p.y - (p.kind === "console" ? 10 : 12));
+      if (x < -16 || y < -16 || x > VIEW_W + 16 || y > VIEW_H + 16) continue;
+      pixelHalo(x, y, rgb, (p.kind === "console" ? 7 : 8) * z, p.kind === "console" ? 0.34 : 0.26);
+      if (p.kind === "console") glowDot(x - z, y - 2 * z, "rgba(140, 230, 170, 0.8)", Math.max(1, z));
+    }
+    for (const p of map.pickups) {
+      if (p.taken) continue;
+      const keyish = p.kind === "key" || p.kind === "cell" || p.kind === "fuel";
+      const loot = p.kind === "ammo" || p.kind === "med" || p.kind === "scrap";
+      if (!keyish && !loot) continue;
+      const x = sx(p.x);
+      const y = sy(p.y);
+      if (x < -12 || y < -12 || x > VIEW_W + 12 || y > VIEW_H + 12) continue;
+      if (keyish) {
+        const rgb = p.kind === "key" ? "255, 214, 96" : "110, 220, 150";
+        pixelHalo(x, y, rgb, 8 * z, 0.38 + pulse * 0.22);
+      } else {
+        pixelHalo(x, y, p.kind === "med" ? "196, 78, 72" : "196, 156, 84", 6 * z, 0.28);
+      }
+    }
+    for (const seal of map.seals) {
+      const bot = Math.max(...seal.tiles.map((t) => t.ty));
+      const x = sx(seal.tx * TILE + 16);
+      const y = sy(bot * TILE - 18);
+      const on = seal.locked ? "rgba(255, 74, 58, 0.95)" : "rgba(93, 255, 160, 0.95)";
+      glowDot(x - z, y, on, Math.max(2, Math.round(2 * z)));
+      glowDot(x - 3 * z, y, seal.locked ? "rgba(120, 24, 20, 0.45)" : "rgba(24, 90, 48, 0.45)", Math.max(1, z));
+    }
+    for (let ty = 0; ty < map.h; ty++) {
+      for (let tx = 0; tx < map.w; tx++) {
+        if (tileAt(map, tx, ty) !== T.EXIT) continue;
+        const x = sx(tx * TILE + 16);
+        const y = sy(ty * TILE + 12);
+        glowDot(x - 2 * z, y, "rgba(232, 168, 64, 0.9)", Math.max(2, Math.round(3 * z)));
+      }
+    }
+    for (const L of map.lights) {
+      const on = lightFlicker > 0 ? Math.random() > 0.5 : Math.sin(time * Math.PI * 2 * 0.35 + L.phase) > 0;
+      glowDot(sx(L.x), sy(L.y), on ? "rgba(201, 50, 46, 0.95)" : "rgba(74, 32, 28, 0.7)", Math.max(2, Math.round(2 * z)));
+    }
+    drawGrowthGlows(ctx, map, cam.x, cam.y, z, time);
+  }
+
+  function drawPlanetStarlight() {
+    const horizon = Math.round(VIEW_H * 0.46);
+    ctx.fillStyle = "rgba(8, 6, 14, 0.28)";
+    ctx.fillRect(0, 0, VIEW_W, horizon);
+    for (let i = 0; i < 48; i++) {
+      const x = (i * 89 + 17) % VIEW_W;
+      const y = (i * 47 + 9) % Math.max(8, horizon - 8);
+      const tw = (Math.sin(time * 1.4 + i) + 1) * 0.5;
+      ctx.fillStyle = tw > 0.75 ? "rgba(220, 214, 196, 0.7)" : "rgba(120, 116, 128, 0.45)";
+      ctx.fillRect(x, y, 1, 1);
+    }
+    ctx.fillStyle = "rgba(18, 14, 22, 0.55)";
+    for (let i = 0; i < 16; i++) {
+      const x = (i * 52 + Math.round(cam.x * 0.08)) % (VIEW_W + 40) - 20;
+      const peak = 10 + (i * 7) % 16;
+      ctx.fillRect(x, horizon - peak, 18, peak);
+    }
+  }
+
+  function floorRevealAt(px, py, footX, footY, rx, ry) {
+    let lit = 0;
+    if (player.lamp && beamMaskImg && px >= 0 && py >= 0 && px < VIEW_W && py < VIEW_H) {
+      lit = beamMaskImg.data[((py * VIEW_W + px) * 4) + 3] / 255;
+    }
+    const nx = (px + 0.5 - footX) / rx;
+    const ny = (py + 0.5 - footY) / ry;
+    const d = Math.hypot(nx, ny);
+    if (d < 1) lit = Math.max(lit, (1 - d) * 0.9);
+    return lit;
+  }
+
+  function drawLitFloorRead(sx, sy, z) {
+    const footX = sx(player.x);
+    const footY = sy(player.y + 4);
+    const rx = 54 * z;
+    const ry = 20 * z;
+    const tx0 = Math.max(0, Math.floor(cam.x / TILE) - 1);
+    const ty0 = Math.max(0, Math.floor(cam.y / TILE) - 1);
+    const tx1 = Math.min(map.w - 1, Math.ceil((cam.x + VIEW_W / z) / TILE) + 1);
+    const ty1 = Math.min(map.h - 1, Math.ceil((cam.y + VIEW_H / z) / TILE) + 1);
+    let band0 = VIEW_H;
+    let band1 = 0;
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        const tile = tileAt(map, tx, ty);
+        if (tile !== T.FLOOR && !isStairTile(tile)) continue;
+        const top = Math.floor(sy(ty * TILE));
+        const bot = Math.ceil(sy((ty + 1) * TILE));
+        if (top < band0) band0 = top;
+        if (bot > band1) band1 = bot;
+      }
+    }
+    band0 = Math.max(0, band0);
+    band1 = Math.min(VIEW_H - 1, band1);
+    if (band1 < band0) return;
+    const img = ctx.getImageData(0, band0, VIEW_W, band1 - band0 + 1);
+    const data = img.data;
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        const tile = tileAt(map, tx, ty);
+        if (tile !== T.FLOOR && !isStairTile(tile)) continue;
+        const x0 = tx * TILE;
+        for (let i = 0; i < TILE; i++) {
+          const wx = x0 + i + 0.5;
+          const surface = isStairTile(tile) ? stairSurfaceY(tile, tx, ty, wx) : ty * TILE;
+          const px = Math.round(sx(wx));
+          if (px < 0 || px >= VIEW_W) continue;
+          const depth1 = isStairTile(tile) ? 10 : TILE - 1;
+          for (let depth = 1; depth <= depth1; depth++) {
+            const py = Math.round(sy(surface + depth));
+            if (py < band0 || py > band1) continue;
+            const lit = floorRevealAt(px, py, footX, footY, rx, ry);
+            if (lit < 0.16) continue;
+            const idx = ((py - band0) * VIEW_W + px) * 4;
+            const r = data[idx];
+            const g = data[idx + 1];
+            const b = data[idx + 2];
+            // Leave monsters and warm props alone. Only lift dark catwalk pixels.
+            if (r > g + 10 || Math.max(r, g, b) > 62) continue;
+            const lift = 0.7 + lit * 1.55;
+            data[idx] = Math.min(255, (r * lift + 12 * lit) | 0);
+            data[idx + 1] = Math.min(255, (g * lift + 10 * lit) | 0);
+            data[idx + 2] = Math.min(255, (b * lift + 7 * lit) | 0);
+          }
+        }
+      }
+    }
+    ctx.putImageData(img, 0, band0);
+  }
+
+  function drawWalkEdgeHints(sx, sy, z) {
+    const zpx = Math.max(1, Math.round(z));
+    ctx.fillStyle = "rgba(176, 184, 190, 0.16)";
+    const tx0 = Math.max(0, Math.floor(cam.x / TILE) - 1);
+    const ty0 = Math.max(0, Math.floor(cam.y / TILE) - 1);
+    const tx1 = Math.min(map.w - 1, Math.ceil((cam.x + VIEW_W / z) / TILE) + 1);
+    const ty1 = Math.min(map.h - 1, Math.ceil((cam.y + VIEW_H / z) / TILE) + 1);
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        const tile = tileAt(map, tx, ty);
+        if (tile === T.FLOOR) {
+          const above = tileAt(map, tx, ty - 1);
+          if (above === T.FLOOR || above === T.WALL || above === T.PIPE) continue;
+          ctx.fillRect(Math.round(sx(tx * TILE)), Math.round(sy(ty * TILE)), Math.max(1, Math.round(TILE * z)), zpx);
+        } else if (isStairTile(tile)) {
+          for (let i = 0; i < TILE; i++) {
+            const surface = stairSurfaceY(tile, tx, ty, tx * TILE + i + 0.5);
+            ctx.fillRect(Math.round(sx(tx * TILE + i)), Math.round(sy(surface)), zpx, zpx);
+          }
+        }
+      }
+    }
+    for (const p of map.props) {
+      if (p.kind !== "climbbox") continue;
+      const box = propBox(p);
+      if (!box) continue;
+      ctx.fillRect(Math.round(sx(box.x0)), Math.round(sy(box.y0)), Math.max(1, Math.round((box.x1 - box.x0) * z)), zpx);
+    }
+  }
+
   function drawLighting() {
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.globalCompositeOperation = "source-over";
     ensureLightBuf();
+    const bright = settings().brightness || 1;
+    const gamma = settings().gamma || 1;
+    const lift = clamp((bright - 1) * 36 + (gamma - 1) * 18, 0, 22);
     if (fullLight) fillLightBuf(6, 8, 11, 41);
-    else if (map.outdoor) fillLightBuf(36, 40, 52, 28);
-    else fillLightBuf(10, 12, 16, 118);
+    else if (map.outdoor) fillLightBuf(2, 3, 6, Math.round(252 - lift));
+    else fillLightBuf(1, 1, 2, Math.round(250 - lift));
 
     const z = zoom;
     const sx = (wx) => (wx - cam.x) * z;
     const sy = (wy) => (wy - cam.y) * z;
     const c = lampOrigin();
-    punchLight(sx(player.x), sy(player.y - 32), 78 * z, 0.92);
-    punchLight(sx(player.x + player.face * 4), sy(player.y - 54), 36 * z, 0.7);
+    // Dim body halo so the full silhouette stays readable even when the beam aims away.
+    const bodyMid = player.y - (player.crouch ? 24 : 36);
+    punchLight(sx(player.x), sy(bodyMid), 50 * z, 0.72);
+    punchLight(sx(player.x), sy(player.y - (player.crouch ? 40 : 62)), 26 * z, 0.55);
+    punchLight(sx(player.x), sy(player.y - 8), 28 * z, 0.5);
+    punchLight(sx(player.x), sy(player.y + 6), 26 * z, 0.4);
+    // Dim floor pool so the grating immediately around the boots stays readable.
+    punchEllipse(sx(player.x), sy(player.y + 4), 54 * z, 20 * z, 0.82);
 
-    for (const L of map.lights) {
-      const flick = lightFlicker > 0 ? (Math.random() > 0.45 ? 0.12 : 1) : 0.45 + 0.55 * Math.abs(Math.sin(time * 1.4 + L.phase));
-      const strobe = 0.2 + 0.8 * Math.abs(Math.sin(time * Math.PI * 2 * 0.35 + L.phase));
-      punchLight(sx(L.x), sy(L.y), 72 * z, 0.52 * flick * strobe);
-    }
-    for (const n of map.notes) punchLight(sx(n.x), sy(n.y), 16 * z, 0.28);
-    for (const seal of map.seals) punchLight(sx(seal.tx * TILE + 16), sy(player.y - 22), 14 * z, 0.2);
-
-    if (muzzle > 0) punchLight(sx(c.x + Math.cos(player.aim) * 16), sy(c.y + Math.sin(player.aim) * 16), 110 * z, 0.95);
+    if (muzzle > 0) punchLight(sx(c.x + Math.cos(player.aim) * 16), sy(c.y + Math.sin(player.aim) * 16), 72 * z, 0.9);
     let beamField = null;
     if (player.lamp) {
       const ox = c.x;
@@ -3099,7 +3363,7 @@ export function createGame(canvas, audio, getSave, persist) {
             img.data[i] = warm ? 168 : 10;
             img.data[i + 1] = warm ? 156 : 11;
             img.data[i + 2] = warm ? 132 : 13;
-            img.data[i + 3] = warm ? 28 : 46;
+            img.data[i + 3] = warm ? 10 : 16;
           }
         }
         gg.putImageData(img, 0, 0);
@@ -3131,8 +3395,8 @@ export function createGame(canvas, audio, getSave, persist) {
 
     if (!fullLight && player) {
       const px = sx(player.x);
-      const py = sy(player.y - 32);
-      const radius = 64 * z;
+      const py = sy(player.y - (player.crouch ? 24 : 36));
+      const radius = 40 * z;
       const x0 = Math.max(0, Math.floor(px - radius));
       const y0 = Math.max(0, Math.floor(py - radius));
       const x1 = Math.min(VIEW_W - 1, Math.ceil(px + radius));
@@ -3140,29 +3404,28 @@ export function createGame(canvas, audio, getSave, persist) {
       for (let y = y0; y <= y1; y++) {
         for (let x = x0; x <= x1; x++) {
           const dx = x + 0.5 - px;
-          const dy = y + 0.5 - py;
+          const dy = (y + 0.5 - py) * 0.72;
           const d = Math.hypot(dx, dy);
           if (d > radius) continue;
           const t = 1 - d / radius;
-          const band = t > 0.66 ? 2 : t > 0.33 ? 1 : 0;
-          const dither = ((x + y) & 1) === 0;
-          if (!dither && t < 0.5) continue;
-          ctx.fillStyle = band === 2 ? "rgba(196, 176, 138, 0.18)" : band === 1 ? "rgba(196, 176, 138, 0.08)" : "rgba(196, 176, 138, 0.03)";
+          if (((x + y) & 1) === 0 && t < 0.5) continue;
+          ctx.fillStyle = t > 0.58 ? "rgba(186, 168, 132, 0.2)" : "rgba(176, 160, 128, 0.08)";
           ctx.fillRect(x, y, 1, 1);
         }
       }
-      ctx.fillStyle = "rgba(181, 122, 58, 0.85)";
-      ctx.fillRect(Math.round(sx(player.x + player.face * 8)), Math.round(sy(player.y - 55)), Math.max(1, Math.round(2 * z)), Math.max(1, Math.round(z)));
-      ctx.fillStyle = "rgba(239, 226, 184, 0.7)";
-      ctx.fillRect(Math.round(sx(player.x - player.face * 8)), Math.round(sy(player.y - 38)), 1, 1);
     }
 
-    for (const L of map.lights) {
-      const on = lightFlicker > 0 ? Math.random() > 0.5 : Math.sin(time * Math.PI * 2 * 0.35 + L.phase) > 0;
-      ctx.fillStyle = on ? "#C9322E" : "#4a201c";
-      ctx.fillRect(Math.round(sx(L.x)), Math.round(sy(L.y)), Math.max(2, Math.round(4 * z)), Math.max(1, Math.round(2 * z)));
+    if (!fullLight && map && !map.outdoor) {
+      drawLitFloorRead(sx, sy, z);
+      drawWalkEdgeHints(sx, sy, z);
     }
-    drawEyeGlints(ctx, monsters, cam.x, cam.y, player, inBeam, z);
+    if (!fullLight) drawDarkGlows(sx, sy, z);
+    if (map.outdoor && !fullLight) drawPlanetStarlight();
+    drawEyeGlints(ctx, monsters, cam.x, cam.y, player, inBeam, z, (m) => {
+      const c = lampOrigin();
+      const ty = m.ceil ? m.y + 12 : m.y - 40;
+      return los(map, c.x, c.y, m.x, ty);
+    });
     for (const s of smoke) {
       const a = Math.max(0, Math.min(0.92, s.life * 0.78));
       const px = Math.round(sx(s.x));
@@ -3204,10 +3467,10 @@ export function createGame(canvas, audio, getSave, persist) {
     ctx.imageSmoothingEnabled = false;
     drawWorld();
     ctx.restore();
+    if (map.outdoor) drawPlanetHaze();
     drawLighting();
     drawCrosshair();
     if (settings().fps) drawText(ctx, "FPS " + Math.round(fps), 8, VIEW_H - 14, "#c8d0c4");
-    if (map.outdoor) drawPlanetHaze();
     if (player.hp < player.maxHp * 0.45 || player.hurt > 0) {
       const a = clamp((1 - player.hp / player.maxHp) * 0.7 + player.hurt * 0.3, 0, 0.65);
       ctx.fillStyle = `rgba(70, 0, 0, ${a * 0.35})`;

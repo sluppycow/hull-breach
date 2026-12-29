@@ -1593,49 +1593,78 @@ export function drawCrashScene(ctx, t, time, viewW, viewH) {
 
 export function drawGrowths(ctx, map, camX, camY, viewW, viewH, time) {
   if (!map || map.outdoor || !map.growths) return;
+  ctx.imageSmoothingEnabled = false;
   for (const g of map.growths) {
     const x = Math.round(g.x - camX);
     const y = Math.round(g.y - camY);
-    if (x < -40 || y < -40 || x > viewW + 40 || y > viewH + 40) continue;
-    const pulse = Math.sin(time * 2.1 + g.seed) * 0.5 + 0.5;
-    const swell = pulse > 0.62 ? 3 : pulse > 0.4 ? 1 : 0;
-    const dir = g.flip ? -1 : 1;
-    const flesh = pulse > 0.55 ? "#a04c50" : "#7a383c";
-    const deep = "#2a1014";
-    const wet = pulse > 0.7 ? "#f0b0a0" : "#c06860";
-    // Chunky embedded mass with a lit crown, shaded belly, and side lobes.
-    rect(ctx, x - 22, y - 6, 46 + swell, 30 + swell, deep);
-    rect(ctx, x - 18, y - 12 - swell, 36, 20, flesh);
-    rect(ctx, x - 10, y - 18 - swell, 22, 12, "#b05858");
-    rect(ctx, x - 4, y - 16 - swell, 10, 5, wet);
-    rect(ctx, x + 14, y - 2, 14, 16, "#4a2024");
-    rect(ctx, x - 24, y + 6, 12, 14, "#3a181c");
-    rect(ctx, x + 2, y + 12, 18, 8, "#241014");
-    rect(ctx, x - 8, y + 4, 14, 7, "#5a282c");
-    rect(ctx, x + 16, y + 2, 7, 7, flesh);
-    rect(ctx, x - 18, y + 10, 6, 6, "#6a3034");
-    rect(ctx, x + 1, y - 9, 5, 2, "#f6c8b8");
-    rect(ctx, x - 9, y + 1, 2, 2, "#1a080a");
-    rect(ctx, x + 9, y + 5, 2, 2, "#1a080a");
-    rect(ctx, x + 3, y + 8, 1, 1, "#1a080a");
-    const drop = g.ceil ? 26 + (g.seed % 14) : 16;
-    rect(ctx, x + dir * 3, y + 16, 5, drop, "#4a2024");
-    rect(ctx, x + dir * 4, y + 16, 2, drop, flesh);
-    rect(ctx, x + dir * 3, y + 16 + drop, 5, 3, wet);
-    rect(ctx, x - dir * 14, y + 12, 3, 12 + (g.seed % 8), "#3a181c");
-    rect(ctx, x + dir * 16, y - 4, 16, 5, "#5a282c");
-    rect(ctx, x + dir * 28, y - 2, 8, 4, flesh);
-    rect(ctx, x + dir * 34, y, 4, 3, wet);
-    rect(ctx, x - dir * 7, y + 18, 2, 10 + (g.seed % 6), "#4a2024");
-    if (g.corner) {
-      rect(ctx, x - dir * 24, y + 1, 10, 18, deep);
-      rect(ctx, x - dir * 20, y + 4, 5, 13, flesh);
-      rect(ctx, x - dir * 19, y + 7, 2, 6, wet);
+    if (x < -24 || y < -24 || x > viewW + 24 || y > viewH + 24) continue;
+    const beat = (Math.floor(time * 2.4 + g.seed * 0.15) & 1) === 1;
+    const flesh = beat ? "#8a4548" : "#6a3438";
+    const mid = beat ? "#5a282c" : "#4a2226";
+    const deep = "#241014";
+    const wet = beat ? "#e0b0a0" : "#b07068";
+    const dir = g.side === "left" ? 1 : -1;
+    if (g.side === "ceil") {
+      rect(ctx, x - 9, y - 3, 19, 11, deep);
+      rect(ctx, x - 7, y - 2, 15, 8, flesh);
+      rect(ctx, x - 4, y, 8, 4, mid);
+      rect(ctx, x - 2, y - 1, 4, 1, wet);
+      rect(ctx, x + 5, y + 2, 4, 4, mid);
+      rect(ctx, x - 8, y + 3, 4, 4, deep);
+      rect(ctx, x + 1, y + 7, 3, 6 + (g.seed % 3), mid);
+      rect(ctx, x + 2, y + 12 + (g.seed % 3), 2, 1, wet);
+      rect(ctx, x - 5, y + 6, 2, 5, deep);
+      rect(ctx, x + 8, y + 1, 5, 2, mid);
+      rect(ctx, x - 3, y + 2, 1, 1, "#14080a");
+      rect(ctx, x + 3, y + 3, 1, 1, "#14080a");
+    } else {
+      const ox = dir > 0 ? 0 : -16;
+      rect(ctx, x + ox, y - 7, 17, 15, deep);
+      rect(ctx, x + ox + 2, y - 5, 13, 11, flesh);
+      rect(ctx, x + ox + 4, y - 3, 7, 5, mid);
+      rect(ctx, x + ox + 5, y - 4, 4, 1, wet);
+      rect(ctx, x + ox + 11, y + 1, 4, 5, mid);
+      rect(ctx, x + ox + 1, y + 4, 4, 4, deep);
+      rect(ctx, x + ox + 6, y + 7, 3, 5 + (g.seed % 3), mid);
+      rect(ctx, x + ox + 7, y + 11 + (g.seed % 3), 2, 1, wet);
+      rect(ctx, x + ox + (dir > 0 ? 15 : -4), y - 2, 5, 2, mid);
+      rect(ctx, x + ox + (dir > 0 ? 19 : -6), y - 1, 3, 1, flesh);
+      rect(ctx, x + ox + 4, y + 1, 1, 1, "#14080a");
+      rect(ctx, x + ox + 9, y + 2, 1, 1, "#14080a");
+      if (g.corner) {
+        rect(ctx, x + ox + 3, y - 11, 10, 5, deep);
+        rect(ctx, x + ox + 4, y - 10, 7, 3, flesh);
+        rect(ctx, x + ox + 6, y - 10, 3, 1, wet);
+      }
     }
-    if (g.ceil) {
-      rect(ctx, x - 8, y - 22, 16, 10, "#3a181c");
-      rect(ctx, x - 3, y - 20, 5, 4, wet);
-      rect(ctx, x + dir * 10, y - 14, 3, 10, "#4a2024");
+  }
+}
+
+export function drawGrowthGlows(ctx, map, camX, camY, zoom, time) {
+  if (!map || map.outdoor || !map.growths) return;
+  ctx.imageSmoothingEnabled = false;
+  const z = Math.max(1, zoom || 1);
+  for (const g of map.growths) {
+    const pulse = 0.34 + 0.28 * (0.5 + 0.5 * Math.sin(time * 2.5 + g.seed * 0.2));
+    const x = Math.round((g.x - camX) * z);
+    const y = Math.round((g.y - camY) * z);
+    const wet = `rgba(156, 112, 92, ${pulse.toFixed(3)})`;
+    const vein = `rgba(86, 64, 52, ${(pulse * 0.65).toFixed(3)})`;
+    const dot = (dx, dy, color) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x + dx * z, y + dy * z, z, z);
+    };
+    // Unlit clumps stay nearly invisible: a few wet pixels and veins, never a filled square.
+    if (g.side === "ceil") {
+      dot(-1, -1, wet);
+      dot(2, 2, vein);
+      dot(1, 9 + (g.seed % 3), wet);
+    } else {
+      const dir = g.side === "left" ? 1 : -1;
+      const ox = dir > 0 ? 5 : -6;
+      dot(ox, -3, wet);
+      dot(ox + dir * 3, 1, vein);
+      dot(ox + dir, 9 + (g.seed % 3), wet);
     }
   }
 }

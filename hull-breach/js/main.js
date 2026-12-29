@@ -21,6 +21,8 @@ function applySettings() {
   audio.setLevels(s);
   document.documentElement.style.setProperty("--bright", String(s.brightness || 1));
   document.documentElement.style.setProperty("--gamma", String(s.gamma || 1));
+  const lifted = Math.abs((s.brightness || 1) - 1) > 0.01 || Math.abs((s.gamma || 1) - 1) > 0.01;
+  document.body.classList.toggle("lift-view", lifted);
   document.documentElement.style.setProperty("--touch-scale", String(s.touchSize || 1));
   document.documentElement.style.setProperty("--touch-opacity", String(s.touchOpacity || 0.82));
   document.body.classList.toggle("left-hand", !!s.leftHand);

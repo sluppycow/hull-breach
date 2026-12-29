@@ -58,6 +58,8 @@ body.cursor-hand, body.cursor-hand * { cursor: none; }
   image-rendering: crisp-edges;
   image-rendering: pixelated;
   background: #080A0D;
+}
+body.lift-view #view {
   filter: brightness(var(--bright, 1)) contrast(var(--gamma, 1));
 }
 

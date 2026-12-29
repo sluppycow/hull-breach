@@ -1456,25 +1456,22 @@ export function eyePoints(m) {
   ];
 }
 
-export function drawEyeGlints(ctx, monsters, camX, camY, player, litFn, zoom = 1) {
+export function drawEyeGlints(ctx, monsters, camX, camY, player, litFn, zoom = 1, seenFn) {
+  const now = performance.now();
   for (const m of monsters) {
     if (m.dead && (m.crumple || 0) > 0.4) continue;
     const dist = Math.hypot(m.x - player.x, m.y - player.y);
-    if (dist < 36 || dist > 280) continue;
+    if (dist < 28 || dist > 260) continue;
     const lit = litFn(m);
-    if (lit && dist < 90) continue;
-    const pulse = 0.45 + 0.4 * Math.abs(Math.sin(performance.now() / 400 + m.x));
-    const fade = dist > 200 ? 0.45 : 0.85;
-    const a = pulse * fade * (lit ? 0.55 : 1);
+    const scare = !lit && dist < 190 && ((Math.floor(now / 900) + (m.id || 0) * 3) % 17) === 0;
+    if (!lit && !scare) continue;
+    if (!lit && seenFn && !seenFn(m)) continue;
+    if (lit && dist < 70) continue;
     for (const e of eyePoints(m)) {
       const x = Math.round((e.x - camX) * zoom);
       const y = Math.round((e.y - camY) * zoom);
-      ctx.fillStyle = a > 0.55 ? "#d5e4ee" : "#6a8494";
+      ctx.fillStyle = lit ? "#d5e4ee" : "#3a4c58";
       ctx.fillRect(x, y, 1, 1);
-      if (a > 0.7) {
-        ctx.fillStyle = "#8aa4b4";
-        ctx.fillRect(x + 1, y, 1, 1);
-      }
     }
   }
 }
